@@ -29,10 +29,18 @@ except Exception:
     FFMPEG = None
 
 try:
+    import torch
+    TORCH_CUDA = bool(torch.cuda.is_available())
+except Exception:
+    torch = None
+    TORCH_CUDA = False
+
+try:
     import bsdiff4
     HAS_BSDIFF = True
 except Exception:
     HAS_BSDIFF = False
+
 
 # format -> (extension, content type, ffmpeg args)
 AUDIO_FORMATS = {
@@ -112,7 +120,7 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 120 * 1024 * 1024  # 120 MB
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 UPDATE_OWNER = "piptiktrofim5-dot"
 UPDATE_REPO = "split-app"
 UPDATE_LOCK = threading.Lock()
@@ -219,6 +227,7 @@ def run_demucs(job_id):
         "--two-stems=vocals",
         "-n", model,
         "-j", "1",
+        "-d", "cuda" if TORCH_CUDA else "cpu",
         "-o", out_dir,
         src,
     ]
@@ -857,6 +866,8 @@ class Server(ThreadingHTTPServer):
 
 
 def run_demucs_cli():
+    import torch
+    torch.backends.cudnn.enabled = False
     from demucs.separate import main as demucs_main
 
     sys.argv = ["demucs"] + sys.argv[2:]

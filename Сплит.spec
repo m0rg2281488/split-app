@@ -12,6 +12,18 @@ tmp_ret = collect_all('imageio_ffmpeg')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 
+import os
+
+_EXCLUDED_TORCH_DLLS = {
+    "cudnn_adv64_9.dll",
+    "cudnn_ops64_9.dll",
+    "cudnn_heuristic64_9.dll",
+    "cudnn_engines_runtime_compiled64_9.dll",
+    "cudnn_cnn64_9.dll",
+    "cudnn_engines_precompiled64_9.dll",
+    "curand64_10.dll",
+}
+
 a = Analysis(
     ['server.py'],
     pathex=[],
@@ -25,6 +37,11 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+a.binaries = [
+    b for b in a.binaries
+    if os.path.basename(b[0]) not in _EXCLUDED_TORCH_DLLS
+]
+
 pyz = PYZ(a.pure)
 
 exe = EXE(
