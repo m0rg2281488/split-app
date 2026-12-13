@@ -1,0 +1,1531 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Сплит — вокал и мелодия отдельно</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --bg: #07070c;
+    --text: #f2f3fb;
+    --muted: #99a1bd;
+    --line: rgba(255,255,255,.085);
+    --panel: rgba(255,255,255,.045);
+    --pink: #ff6ec7;
+    --violet: #8b6cff;
+    --cyan: #3ee0e6;
+    --radius: 28px;
+  }
+  html, body { margin: 0; }
+  body {
+    background: radial-gradient(1100px 640px at 50% -12%, #1a1136 0%, transparent 62%), var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0; z-index: -2;
+    background-image: linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 80%);
+            mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 80%);
+  }
+  .aurora { position: fixed; inset: -25%; z-index: -1; pointer-events: none; filter: blur(90px); opacity: .55; }
+  .aurora span { position: absolute; border-radius: 50%; animation: float 20s ease-in-out infinite; }
+  .aurora span:nth-child(1) { width: 44vw; height: 44vw; left: -4vw; top: -8vw; background: radial-gradient(circle, #5b2bff, transparent 62%); }
+  .aurora span:nth-child(2) { width: 38vw; height: 38vw; right: -8vw; top: 8vh; background: radial-gradient(circle, #0e8fa8, transparent 62%); animation-delay: -7s; }
+  .aurora span:nth-child(3) { width: 32vw; height: 32vw; left: 34vw; top: 44vh; background: radial-gradient(circle, #ff3fa4, transparent 66%); opacity: .45; animation-delay: -12s; }
+  @keyframes float {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(3vw, -2vh, 0) scale(1.07); }
+  }
+  @media (prefers-reduced-motion: reduce) { .aurora span { animation: none; } }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(7,7,12,.62);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid rgba(255,255,255,.05);
+  }
+  .topbar-in { max-width: 1080px; margin: 0 auto; padding: 13px 24px; display: flex; align-items: center; gap: 14px; }
+  .brand { display: flex; align-items: center; gap: 11px; font-weight: 750; font-size: 17px; letter-spacing: -.01em; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--pink), var(--violet) 55%, var(--cyan));
+    box-shadow: 0 10px 26px -12px var(--violet);
+  }
+  .logo svg { width: 17px; height: 17px; color: #fff; }
+  .topbar .spacer { flex: 1 1 auto; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; border-radius: 999px; font-size: 12.5px; color: #d5d9ee;
+    background: rgba(255,255,255,.05); border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #7dffa6; box-shadow: 0 0 10px #7dffa6; }
+  .chip.off { color: var(--muted); }
+  .chip.off .dot { background: #8d93a8; box-shadow: none; }
+
+  .hero { text-align: center; padding: 62px 0 0; }
+  h1 {
+    margin: 0; font-size: clamp(34px, 5.6vw, 64px); line-height: 1.03;
+    letter-spacing: -.04em; font-weight: 800;
+  }
+  h1 .line2 {
+    display: block;
+    background: linear-gradient(100deg, var(--pink), var(--violet) 42%, var(--cyan));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lead { max-width: 600px; margin: 20px auto 0; color: var(--muted); font-size: 16.5px; line-height: 1.62; }
+
+  .quality {
+    margin: 26px auto 0; display: inline-flex; gap: 6px; padding: 5px;
+    border-radius: 18px; background: rgba(255,255,255,.045); border: 1px solid var(--line);
+  }
+  .quality.hidden { display: none; }
+  .q {
+    appearance: none; -webkit-appearance: none; border: 0; cursor: pointer; font: inherit;
+    font-size: 13.5px; color: var(--muted); background: transparent;
+    padding: 9px 18px; border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: color .18s, background .18s, box-shadow .18s;
+  }
+  .q small { font-size: 10.5px; opacity: .72; letter-spacing: .01em; }
+  .q:hover { color: var(--text); }
+  .q[aria-pressed="true"] {
+    color: #fff;
+    background: linear-gradient(135deg, rgba(255,110,199,.26), rgba(139,108,255,.32));
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
+  }
+
+  .dropzone {
+    display: block; max-width: 680px; margin: 26px auto 0; padding: 46px 28px;
+    border-radius: 30px; border: 1px solid rgba(255,255,255,.1);
+    background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    text-align: center; cursor: pointer; position: relative;
+    transition: transform .22s, border-color .22s, box-shadow .22s, background .22s;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: rgba(139,108,255,.6);
+    background: linear-gradient(180deg, rgba(139,108,255,.12), rgba(255,255,255,.02));
+    box-shadow: 0 34px 90px -46px rgba(139,108,255,.95);
+    transform: translateY(-3px);
+  }
+  .dropzone.hidden { display: none; }
+  .dropzone input { display: none; }
+  .dz-icon {
+    width: 66px; height: 66px; margin: 0 auto 18px; border-radius: 20px;
+    display: grid; place-items: center; color: #fff;
+    background: linear-gradient(135deg, rgba(255,108,208,.95), rgba(139,108,255,.95));
+    box-shadow: 0 16px 40px -16px rgba(139,108,255,.95), inset 0 1px 0 rgba(255,255,255,.35);
+    transition: transform .22s;
+  }
+  .dropzone:hover .dz-icon, .dropzone.drag .dz-icon { transform: scale(1.06) rotate(-3deg); }
+  .dz-icon svg { width: 34px; height: 34px; }
+  .dz-title { font-size: 20px; font-weight: 680; letter-spacing: -.01em; }
+  .dz-sub { margin-top: 7px; color: var(--muted); font-size: 14px; }
+  .dz-formats {
+    margin-top: 20px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap;
+  }
+  .dz-formats span {
+    padding: 4px 9px; border-radius: 8px; font-size: 11px; letter-spacing: .05em;
+    color: rgba(255,255,255,.5); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.06);
+  }
+
+  .status {
+    max-width: 680px; margin: 22px auto 0; padding: 18px 20px;
+    border-radius: 20px; background: rgba(255,255,255,.04);
+    border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 13px;
+  }
+  .status[hidden] { display: none; }
+  .status-head { display: flex; align-items: center; gap: 12px; font-size: 13.5px; color: #e2e5f6; }
+  .status-head .spacer { flex: 1 1 auto; }
+  .pct { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; }
+  .eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; }
+  .eq i { width: 3px; border-radius: 2px; background: linear-gradient(180deg, var(--pink), var(--violet)); animation: eq .9s ease-in-out infinite; }
+  .eq i:nth-child(1) { height: 9px; animation-delay: 0s; }
+  .eq i:nth-child(2) { height: 14px; animation-delay: .12s; }
+  .eq i:nth-child(3) { height: 7px; animation-delay: .24s; }
+  .eq i:nth-child(4) { height: 12px; animation-delay: .36s; }
+  .eq i:nth-child(5) { height: 8px; animation-delay: .48s; }
+  @keyframes eq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+  .hint { font-size: 12px; color: rgba(255,255,255,.42); line-height: 1.5; }
+  .btn-soft.sm { padding: 6px 11px; font-size: 12.5px; border-radius: 10px; }
+  .btn-soft[hidden] { display: none; }
+  .status.error .hint { display: none; }
+  .bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .bar i {
+    display: block; height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--pink), var(--violet), var(--cyan));
+    box-shadow: 0 0 18px rgba(139,108,255,.8);
+    transition: width .3s ease;
+  }
+  .status.error .status-head { color: #ffb1b1; }
+  .status.error .bar i { background: #ff6b6b; box-shadow: 0 0 18px rgba(255,107,107,.7); }
+  .status.error .eq { display: none; }
+
+  .studio { margin-top: 36px; }
+  .studio.hidden { display: none; }
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,.062), rgba(255,255,255,.02));
+    border: 1px solid var(--line); border-radius: var(--radius);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 30px 80px -56px rgba(0,0,0,.95);
+  }
+  .player { padding: 20px 20px 10px; }
+  .player-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .lane-tag {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px;
+    border-radius: 999px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase;
+    color: rgba(255,255,255,.66); background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.05);
+  }
+  .lane-tag i { width: 7px; height: 7px; border-radius: 50%; }
+  .lane-tag.vocal i { background: var(--pink); box-shadow: 0 0 10px rgba(255,110,199,.9); }
+  .lane-tag.inst i { background: var(--cyan); box-shadow: 0 0 10px rgba(62,224,230,.9); }
+  .player-head .spacer { flex: 1 1 auto; }
+  .meta { font-size: 12.5px; color: var(--muted); }
+  .fmt { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .fmt[hidden] { display: none; }
+  .fmt select {
+    -webkit-appearance: none; appearance: none;
+    padding: 7px 30px 7px 11px; border-radius: 10px; font: inherit; font-size: 12.5px;
+    color: var(--text); background-color: rgba(255,255,255,.06);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2399a1bd' stroke-width='3' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>");
+    background-repeat: no-repeat; background-position: right 10px center;
+    border: 1px solid var(--line); cursor: pointer;
+  }
+  .fmt select:hover { border-color: rgba(255,255,255,.22); }
+  .fmt select option { background: #14141f; color: var(--text); }
+
+  .wave-box {
+    position: relative; border-radius: 18px; overflow: hidden;
+    background: radial-gradient(120% 130% at 50% 0%, rgba(139,108,255,.12), rgba(4,5,10,.72));
+    border: 1px solid rgba(255,255,255,.055);
+  }
+  #wave { display: block; width: 100%; height: 190px; cursor: pointer; }
+  .playhead {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 2px;
+    background: #fff; box-shadow: 0 0 14px rgba(255,255,255,.9);
+    pointer-events: none; opacity: 0;
+  }
+  .transport { display: flex; align-items: center; gap: 14px; padding: 16px 4px 14px; flex-wrap: wrap; }
+  .play {
+    width: 54px; height: 54px; flex: none; border: 0; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer; color: #fff;
+    background: linear-gradient(140deg, var(--pink), var(--violet) 70%);
+    box-shadow: 0 14px 34px -14px rgba(139,108,255,1), inset 0 1px 0 rgba(255,255,255,.35);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .play:hover { transform: scale(1.05); box-shadow: 0 18px 40px -14px rgba(139,108,255,1); }
+  .play:active { transform: scale(.98); }
+  .play svg { width: 24px; height: 24px; }
+  .time { font-variant-numeric: tabular-nums; font-size: 14.5px; color: #e6e9fb; letter-spacing: .01em; }
+  .transport .spacer { flex: 1 1 auto; }
+
+  .btn-soft {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 15px; border-radius: 13px; cursor: pointer; font: inherit; font-size: 13.5px;
+    color: var(--text); background: rgba(255,255,255,.055);
+    border: 1px solid var(--line);
+    transition: background .18s, border-color .18s, color .18s, transform .12s;
+  }
+  .btn-soft:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); }
+  .btn-soft:active { transform: translateY(1px); }
+  .btn-soft svg { width: 16px; height: 16px; flex: none; }
+  .btn-soft.accent {
+    color: #fff;
+    border-color: rgba(139,108,255,.45);
+    background: linear-gradient(135deg, rgba(255,110,199,.2), rgba(139,108,255,.28));
+  }
+  .btn-soft.accent:hover { background: linear-gradient(135deg, rgba(255,110,199,.3), rgba(139,108,255,.4)); }
+  .btn-soft[aria-pressed="true"] {
+    color: #ffc2e8; border-color: rgba(255,110,199,.55);
+    background: rgba(255,110,199,.16);
+  }
+
+  .stems { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .stem {
+    padding: 20px; display: flex; flex-direction: column; gap: 16px;
+    position: relative; overflow: hidden;
+  }
+  .stem::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+    background: linear-gradient(90deg, var(--c1), var(--c2));
+    opacity: .9;
+  }
+  .stem-head { display: flex; align-items: center; gap: 13px; }
+  .pill {
+    width: 42px; height: 42px; flex: none; border-radius: 14px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--c1), var(--c2)); color: #fff;
+    box-shadow: 0 12px 26px -16px var(--c2), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .pill svg { width: 21px; height: 21px; }
+  .stem h3 { margin: 0; font-size: 16.5px; font-weight: 700; letter-spacing: -.01em; }
+  .stem .sub { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+  .vol { display: flex; flex-direction: column; gap: 9px; font-size: 12.5px; color: var(--muted); }
+  .vol .vol-line { display: flex; align-items: center; gap: 12px; }
+  .vol b { color: #e6e9fb; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; font-size: 12.5px; }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 6px; border-radius: 999px; outline: none; cursor: pointer;
+    background: linear-gradient(90deg, var(--fill, var(--violet)) var(--p, 50%), rgba(255,255,255,.1) var(--p, 50%));
+    transition: opacity .2s;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; border: 0;
+    box-shadow: 0 0 0 4px rgba(139,108,255,.22), 0 4px 12px rgba(0,0,0,.55);
+    transition: transform .14s, box-shadow .14s;
+  }
+  input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.12); }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 0;
+    box-shadow: 0 0 0 4px rgba(139,108,255,.22);
+  }
+  .stem-actions { display: flex; gap: 8px; }
+  .stem-actions .btn-soft { flex: 1; }
+  .fx { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .fx-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .fx-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fx-list label {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px;
+    background: rgba(255,255,255,.05); border: 1px solid var(--line); font-size: 12.5px; cursor: pointer;
+  }
+  .fx-list input { accent-color: var(--violet); }
+
+  .how { margin-top: 58px; }
+  .how h2 {
+    font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 16px; font-weight: 650;
+  }
+  .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step { padding: 22px; }
+  .step .num {
+    width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+    font-size: 13px; font-weight: 700; color: #d6ccff;
+    background: rgba(139,108,255,.16); border: 1px solid rgba(139,108,255,.3);
+  }
+  .step h3 { margin: 15px 0 7px; font-size: 15.5px; letter-spacing: -.01em; }
+  .step p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+
+  footer { padding: 52px 24px 68px; text-align: center; color: rgba(255,255,255,.42); font-size: 13px; line-height: 1.75; }
+  footer b { color: rgba(255,255,255,.65); font-weight: 600; }
+  footer .upd { margin-top: 18px; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .upd-ver { color: rgba(255,255,255,.3); }
+  .upd-btn {
+    padding: 7px 15px; border-radius: 999px; font: inherit; font-size: 12.5px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05);
+    color: rgba(255,255,255,.78); transition: .18s;
+  }
+  .upd-btn:hover:not(:disabled) { background: rgba(139,108,255,.2); border-color: rgba(139,108,255,.45); color: #fff; }
+  .upd-btn:disabled { opacity: .45; cursor: default; }
+  .upd-note { color: #c6b8ff; }
+  .upd-note.bad { color: #ff9b9b; }
+
+  @media (max-width: 820px) {
+    .stems, .how-grid { grid-template-columns: 1fr; }
+    .hero { padding-top: 42px; }
+    #wave { height: 156px; }
+    .dropzone { padding: 36px 18px; }
+    .quality { width: 100%; justify-content: center; }
+  }
+  @media (max-width: 480px) {
+    .q { padding: 8px 12px; font-size: 13px; }
+    .q small { font-size: 10px; }
+    .transport { gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="aurora"><span></span><span></span><span></span></div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <span class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 10v4M8 6v12M12 8v8M16 5v14M20 10v4" />
+        </svg>
+      </span>
+      Сплит
+    </div>
+    <span class="spacer"></span>
+    <span id="engineBadge" class="chip off"><span class="dot"></span><span id="engineText">быстрый режим</span></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Вокал и мелодия<span class="line2">отдельно друг от друга</span></h1>
+    <p class="lead">Загрузи песню — нейросеть разделит её на две дорожки. Слушай голос без музыки, музыку без голоса и скачивай обе.</p>
+
+    <div id="quality" class="quality hidden" role="group" aria-label="Качество разделения">
+      <button id="qBest" class="q" type="button" aria-pressed="true">Точно<small>точная модель · дольше</small></button>
+      <button id="qFast" class="q" type="button" aria-pressed="false">Быстро<small>обычная модель</small></button>
+    </div>
+
+    <label id="dropzone" class="dropzone" for="file">
+      <input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus,.wma" />
+      <div class="dz-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 17V5l10-2v12" />
+          <circle cx="6" cy="17" r="3" />
+          <circle cx="16" cy="15" r="3" />
+        </svg>
+      </div>
+      <div class="dz-title">Перетащи сюда песню</div>
+      <div class="dz-sub">или нажми, чтобы выбрать файл</div>
+      <div class="dz-formats">
+        <span>MP3</span><span>WAV</span><span>M4A</span><span>OGG</span><span>FLAC</span>
+      </div>
+    </label>
+
+    <div id="status" class="status" hidden>
+      <div class="status-head">
+        <span class="eq"><i></i><i></i><i></i><i></i><i></i></span>
+        <span id="statusText">Готовлю…</span>
+        <span class="spacer"></span>
+        <span id="statusPct" class="pct">0%</span>
+        <button id="cancelJob" class="btn-soft sm" type="button" hidden>Отменить</button>
+      </div>
+      <div class="bar"><i id="statusBar"></i></div>
+      <div id="statusHint" class="hint">Быстрая модель: около минуты на минуту песни. Точная — примерно в 2,5 раза дольше.</div>
+    </div>
+  </section>
+
+  <section id="studio" class="studio hidden">
+    <div class="card player">
+      <div class="player-head">
+        <span class="lane-tag vocal"><i></i>Вокал</span>
+        <span class="lane-tag inst"><i></i>Мелодия</span>
+        <span class="spacer"></span>
+        <span id="meta" class="meta"></span>
+        <label id="fmtWrap" class="fmt" hidden>
+          <span>Формат</span>
+          <select id="fmt" aria-label="Формат файла для скачивания">
+            <option value="wav16">WAV 16 бит</option>
+            <option value="wav24">WAV 24 бита</option>
+            <option value="mp4">MP4</option>
+            <option value="mp3">MP3</option>
+          </select>
+        </label>
+      </div>
+      <div class="wave-box">
+        <canvas id="wave"></canvas>
+        <div id="playhead" class="playhead"></div>
+      </div>
+      <div class="transport">
+        <button id="play" class="play" type="button" aria-label="Играть"></button>
+        <span id="time" class="time">0:00 / 0:00</span>
+        <span class="spacer"></span>
+        <button id="again" class="btn-soft" type="button">Другая песня</button>
+      </div>
+    </div>
+
+    <div class="stems">
+      <article class="card stem" style="--c1:#ff6ec7;--c2:#8b6cff">
+        <div class="stem-head">
+          <span class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+          </span>
+          <div>
+            <h3>Вокал</h3>
+            <p class="sub">Голос и бэки</p>
+          </div>
+        </div>
+        <div class="vol">
+          <span>Громкость</span>
+          <span class="vol-line">
+            <input id="volVocal" type="range" min="0" max="150" value="100" style="--fill:#ff6ec7" />
+            <b id="volVocalVal">100%</b>
+          </span>
+        </div>
+        <div class="fx">
+          <div class="fx-title">Эффекты</div>
+          <div class="fx-list">
+            <label><input type="checkbox" data-part="vocal" data-fx="reverb" /> Реверб</label>
+            <label><input type="checkbox" data-part="vocal" data-fx="echo" /> Эхо</label>
+            <label><input type="checkbox" data-part="vocal" data-fx="bass" /> Бас</label>
+            <label><input type="checkbox" data-part="vocal" data-fx="treble" /> Высокие</label>
+            <label><input type="checkbox" data-part="vocal" data-fx="speed" /> Ускорить</label>
+          </div>
+        </div>
+        <div class="stem-actions">
+          <button id="muteVocal" class="btn-soft" type="button" aria-pressed="false">Выключить</button>
+          <button id="dlVocal" class="btn-soft accent" type="button">Скачать WAV</button>
+        </div>
+      </article>
+
+      <article class="card stem" style="--c1:#3ee0e6;--c2:#4b8bff">
+        <div class="stem-head">
+          <span class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M9 18V6l10-2v12" />
+              <circle cx="6.5" cy="18" r="2.5" />
+              <circle cx="16.5" cy="16" r="2.5" />
+            </svg>
+          </span>
+          <div>
+            <h3>Мелодия</h3>
+            <p class="sub">Бит, бас, инструменты</p>
+          </div>
+        </div>
+        <div class="vol">
+          <span>Громкость</span>
+          <span class="vol-line">
+            <input id="volInst" type="range" min="0" max="150" value="100" style="--fill:#3ee0e6" />
+            <b id="volInstVal">100%</b>
+          </span>
+        </div>
+        <div class="fx">
+          <div class="fx-title">Эффекты</div>
+          <div class="fx-list">
+            <label><input type="checkbox" data-part="inst" data-fx="reverb" /> Реверб</label>
+            <label><input type="checkbox" data-part="inst" data-fx="echo" /> Эхо</label>
+            <label><input type="checkbox" data-part="inst" data-fx="bass" /> Бас</label>
+            <label><input type="checkbox" data-part="inst" data-fx="treble" /> Высокие</label>
+            <label><input type="checkbox" data-part="inst" data-fx="speed" /> Ускорить</label>
+          </div>
+        </div>
+        <div class="stem-actions">
+          <button id="muteInst" class="btn-soft" type="button" aria-pressed="false">Выключить</button>
+          <button id="dlInst" class="btn-soft accent" type="button">Скачать WAV</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="how" class="how">
+    <h2>Как это работает</h2>
+    <div class="how-grid">
+      <div class="card step">
+        <span class="num">1</span>
+        <h3>Загрузи трек</h3>
+        <p>Выбери файл с песней. Он остаётся на твоём компьютере.</p>
+      </div>
+      <div class="card step">
+        <span class="num">2</span>
+        <h3>Нейросеть делит дорожки</h3>
+        <p>Demucs отделяет голос от музыки. Первый запуск дольше: скачивается модель.</p>
+      </div>
+      <div class="card step">
+        <span class="num">3</span>
+        <h3>Слушай и качай</h3>
+        <p>Две дорожки: вокал и мелодия. Громкость своя у каждой, обе можно скачать в WAV.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <b>Всё считается на твоём компьютере.</b> Файл не уходит в интернет.<br />
+  Без запущенного сервера сайт работает в быстром режиме — качество ниже.
+  <div class="upd hidden" id="upd">
+    <span class="upd-ver" id="updVer"></span>
+    <button class="upd-btn" id="updBtn" type="button">Проверить обновление</button>
+    <span class="upd-note" id="updNote"></span>
+  </div>
+</footer>
+
+<script>
+/* DSP:BEGIN */
+(function () {
+  'use strict';
+  var TAU = Math.PI * 2;
+
+  function createFFT(n) {
+    var levels = Math.round(Math.log(n) / Math.LN2);
+    var rev = new Uint32Array(n);
+    for (var i = 0; i < n; i++) {
+      var r = 0;
+      for (var b = 0; b < levels; b++) r = (r << 1) | ((i >> b) & 1);
+      rev[i] = r;
+    }
+    var cosT = new Float64Array(n >> 1);
+    var sinT = new Float64Array(n >> 1);
+    for (var k = 0; k < (n >> 1); k++) {
+      cosT[k] = Math.cos(TAU * k / n);
+      sinT[k] = Math.sin(TAU * k / n);
+    }
+    return function transform(re, im, inverse) {
+      var i, j, t;
+      for (i = 0; i < n; i++) {
+        j = rev[i];
+        if (j > i) {
+          t = re[i]; re[i] = re[j]; re[j] = t;
+          t = im[i]; im[i] = im[j]; im[j] = t;
+        }
+      }
+      var sign = inverse ? 1 : -1;
+      for (var size = 2; size <= n; size <<= 1) {
+        var half = size >> 1;
+        var step = n / size;
+        for (i = 0; i < n; i += size) {
+          for (j = i, k = 0; j < i + half; j++, k += step) {
+            var c = cosT[k];
+            var s = sign * sinT[k];
+            var ar = re[j + half], ai = im[j + half];
+            var tr = ar * c - ai * s;
+            var ti = ar * s + ai * c;
+            re[j + half] = re[j] - tr;
+            im[j + half] = im[j] - ti;
+            re[j] += tr;
+            im[j] += ti;
+          }
+        }
+      }
+      if (inverse) {
+        var inv = 1 / n;
+        for (i = 0; i < n; i++) { re[i] *= inv; im[i] *= inv; }
+      }
+    };
+  }
+
+  function smoothstep(e0, e1, x) {
+    var t = (x - e0) / (e1 - e0);
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    return t * t * (3 - 2 * t);
+  }
+
+  function buildBandWeights(n, sr) {
+    var bins = (n >> 1) + 1;
+    var w = new Float32Array(bins);
+    for (var k = 0; k < bins; k++) {
+      var f = k * sr / n;
+      w[k] = smoothstep(70, 190, f) * (1 - smoothstep(11000, 16000, f));
+    }
+    return w;
+  }
+
+  function separate(opts) {
+    var left = opts.left, right = opts.right, sr = opts.sampleRate;
+    var N = opts.fftSize || 2048;
+    var hop = opts.hop || 512;
+    var contrast = opts.contrast || 1.5;
+    var onProgress = opts.onProgress || function () {};
+    var yieldEvery = opts.yieldEvery || 64;
+    var total = left.length;
+
+    var sideAbs = 0, peak = 0, i;
+    for (i = 0; i < total; i++) {
+      var l = left[i], r = right[i];
+      sideAbs += Math.abs(l - r) * 0.5;
+      if (Math.abs(l) > peak) peak = Math.abs(l);
+      if (Math.abs(r) > peak) peak = Math.abs(r);
+    }
+    var isMono = !(peak > 1e-6) || (sideAbs / total) < peak * 0.005;
+
+    var fft = createFFT(N);
+    var win = new Float32Array(N);
+    for (i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(TAU * i / N);
+    var re = new Float32Array(N), im = new Float32Array(N);
+    var sre = new Float32Array(N), sim = new Float32Array(N);
+    var bands = buildBandWeights(N, sr);
+
+    var vocL = new Float32Array(total);
+    var vocR = new Float32Array(total);
+    var half = N >> 1;
+    var pad = N;
+    var padded = total + 2 * pad;
+    var framesTotal = Math.ceil(padded / hop);
+    var framesDone = 0;
+
+    return (async function () {
+      for (var start = 0; start < padded; start += hop) {
+        re.fill(0); im.fill(0); sre.fill(0); sim.fill(0);
+        var any = false;
+        for (var j = 0; j < N; j++) {
+          var p = start + j - pad;
+          if (p < 0 || p >= total) continue;
+          any = true;
+          var w = win[j];
+          var lv = left[p], rv = right[p];
+          re[j] = (lv + rv) * 0.5 * w;
+          if (!isMono) sre[j] = (lv - rv) * 0.5 * w;
+        }
+
+        if (any) {
+          fft(re, im, false);
+          if (!isMono) fft(sre, sim, false);
+
+          for (var k = 0; k <= half; k++) {
+            var g;
+            if (isMono) {
+              g = bands[k];
+            } else {
+              var mm = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+              var sm = Math.sqrt(sre[k] * sre[k] + sim[k] * sim[k]);
+              g = 1 - contrast * (sm / (mm + 1e-9));
+              if (g < 0) g = 0; else if (g > 1) g = 1;
+              g *= bands[k];
+            }
+            re[k] *= g; im[k] *= g;
+            sre[k] *= g; sim[k] *= g;
+          }
+          for (var k2 = 1; k2 < half; k2++) {
+            re[N - k2] = re[k2];
+            im[N - k2] = -im[k2];
+            sre[N - k2] = sre[k2];
+            sim[N - k2] = -sim[k2];
+          }
+          im[0] = 0; im[half] = 0;
+          sim[0] = 0; sim[half] = 0;
+          fft(re, im, true);
+          if (!isMono) fft(sre, sim, true);
+
+          for (var j2 = 0; j2 < N; j2++) {
+            var q = start + j2 - pad;
+            if (q < 0 || q >= total) continue;
+            var w2 = win[j2] / 1.5;
+            var sideVal = isMono ? 0 : sre[j2];
+            vocL[q] += (re[j2] + sideVal) * w2;
+            vocR[q] += (re[j2] - sideVal) * w2;
+          }
+        }
+
+        framesDone++;
+        if (framesDone % yieldEvery === 0) {
+          onProgress(Math.min(0.99, framesDone / framesTotal));
+          await new Promise(function (res) { setTimeout(res, 0); });
+        }
+      }
+
+      var instL = new Float32Array(total);
+      var instR = new Float32Array(total);
+      for (var i5 = 0; i5 < total; i5++) {
+        instL[i5] = left[i5] - vocL[i5];
+        instR[i5] = right[i5] - vocR[i5];
+      }
+      onProgress(1);
+      return {
+        vocalsLeft: vocL,
+        vocalsRight: vocR,
+        instrumentalLeft: instL,
+        instrumentalRight: instR,
+        isMono: isMono,
+        sampleRate: sr
+      };
+    })();
+  }
+
+  globalThis.SplittoDSP = { separate: separate, createFFT: createFFT, buildBandWeights: buildBandWeights };
+})();
+/* DSP:END */
+
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    engineBadge: $('engineBadge'), engineText: $('engineText'),
+    statusHint: $('statusHint'), cancelJob: $('cancelJob'),
+    fmt: $('fmt'), fmtWrap: $('fmtWrap'),
+    quality: $('quality'), qBest: $('qBest'), qFast: $('qFast'),
+    drop: $('dropzone'), file: $('file'),
+    status: $('status'), statusText: $('statusText'), statusPct: $('statusPct'), statusBar: $('statusBar'),
+    studio: $('studio'), wave: $('wave'), playhead: $('playhead'),
+    play: $('play'), time: $('time'), meta: $('meta'), again: $('again'),
+    volVocal: $('volVocal'), volInst: $('volInst'),
+    volVocalVal: $('volVocalVal'), volInstVal: $('volInstVal'),
+    muteVocal: $('muteVocal'), muteInst: $('muteInst'),
+    dlVocal: $('dlVocal'), dlInst: $('dlInst'),
+    upd: $('upd'), updVer: $('updVer'), updBtn: $('updBtn'), updNote: $('updNote')
+  };
+
+  var PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  var PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+
+  var ac = null;
+  var master = null, gainVocal = null, gainInst = null;
+  var srcs = [], playing = false, startAt = 0, offset = 0, duration = 0, rafId = 0;
+  var S = { buffers: null, files: null, jobId: null, baseName: 'song', isMono: false, peaksV: null, peaksI: null, peaksW: 0, sampleRate: 0,
+    fx: { vocal: { reverb: false, echo: false, bass: false, treble: false, speed: false },
+          inst: { reverb: false, echo: false, bass: false, treble: false, speed: false } } };
+  var muted = { vocal: false, inst: false };
+
+  function audioCtx() {
+    if (!ac) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      ac = new Ctx();
+    }
+    return ac;
+  }
+
+  function fmt(t) {
+    t = Math.max(0, t);
+    var m = Math.floor(t / 60);
+    var s = Math.floor(t % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function setStatus(text, p, isError) {
+    el.status.hidden = false;
+    el.statusText.textContent = text;
+    var pct = Math.round(Math.max(0, Math.min(1, p)) * 100);
+    el.statusPct.textContent = pct + '%';
+    el.statusBar.style.width = pct + '%';
+    el.status.classList.toggle('error', !!isError);
+  }
+
+  el.play.innerHTML = PLAY_SVG;
+
+  var quality = 'best';
+
+  function setQuality(q) {
+    quality = q;
+    el.qBest.setAttribute('aria-pressed', q === 'best' ? 'true' : 'false');
+    el.qFast.setAttribute('aria-pressed', q === 'fast' ? 'true' : 'false');
+  }
+  el.qBest.addEventListener('click', function () { setQuality('best'); });
+  el.qFast.addEventListener('click', function () { setQuality('fast'); });
+
+  function fillSlider(inp) {
+    var max = Number(inp.max) || 100;
+    inp.style.setProperty('--p', (Number(inp.value) / max) * 100 + '%');
+  }
+  fillSlider(el.volVocal);
+  fillSlider(el.volInst);
+
+  checkServer().then(function (h) {
+    var online = !!(h && h.ok);
+    el.engineBadge.classList.toggle('off', !online);
+    el.engineText.textContent = online ? 'нейросеть Demucs' : 'быстрый режим';
+    el.quality.classList.toggle('hidden', !online);
+    if (online && h.formats) {
+      Array.prototype.slice.call(el.fmt.options).forEach(function (opt) {
+        if (h.formats.indexOf(opt.value) === -1) opt.remove();
+      });
+      refreshDownloadLabels();
+    }
+    if (online && h.frozen) {
+      el.upd.classList.remove('hidden');
+      el.updVer.textContent = 'Версия ' + (h.version || '');
+      updateGet(false).then(function (u) {
+        if (u && (u.phase === 'downloading' || u.phase === 'ready')) updatePoll();
+      });
+    }
+  });
+
+  /* ---------- updates ---------- */
+  var U = { available: false, phase: 'idle', timer: 0 };
+
+  function updNote(text, bad) {
+    el.updNote.textContent = text || '';
+    el.updNote.classList.toggle('bad', !!bad);
+  }
+
+  function renderUpdate(u) {
+    U.available = !!u.available;
+    U.phase = u.phase || 'idle';
+    if (u.phase === 'downloading') {
+      el.updBtn.disabled = true;
+      el.updBtn.textContent = 'Обновляюсь';
+      updNote('Скачиваю обновление: ' + Math.round((u.download || 0) * 100) + '%');
+    } else if (u.phase === 'ready') {
+      el.updBtn.disabled = true;
+      el.updBtn.textContent = 'Обновляюсь';
+      updNote('Готово. Программа перезапускается — сайт откроется сам.');
+    } else if (u.phase === 'failed') {
+      el.updBtn.disabled = false;
+      el.updBtn.textContent = 'Попробовать снова';
+      updNote(u.message || 'Обновление не скачалось.', true);
+    } else if (U.available) {
+      el.updBtn.disabled = false;
+      el.updBtn.textContent = 'Обновить до ' + u.latest;
+      updNote('Вышла новая версия.');
+    } else {
+      el.updBtn.disabled = false;
+      el.updBtn.textContent = 'Проверить обновление';
+      updNote('');
+    }
+  }
+
+  async function updateGet(force) {
+    try {
+      var r = await fetch('/api/update' + (force ? '?force=1' : ''), { cache: 'no-store' });
+      if (!r.ok) return null;
+      var u = await r.json();
+      renderUpdate(u);
+      return u;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function updatePoll() {
+    clearInterval(U.timer);
+    U.timer = setInterval(async function () {
+      var u = await updateGet(false);
+      if (!u) return;
+      if (u.phase === 'downloading' || u.phase === 'ready') return;
+      clearInterval(U.timer);
+    }, 800);
+  }
+
+  async function startUpdate() {
+    el.updBtn.disabled = true;
+    updNote('Начинаю обновление…');
+    try {
+      var r = await fetch('/api/update', { method: 'POST' });
+      var j = {};
+      try { j = await r.json(); } catch (e) {}
+      if (!r.ok) {
+        el.updBtn.disabled = false;
+        updNote(j.error || 'Не получилось начать обновление.', true);
+        return;
+      }
+    } catch (e) {
+      el.updBtn.disabled = false;
+      updNote('Сервер не отвечает.', true);
+      return;
+    }
+    updatePoll();
+  }
+
+  el.updBtn.addEventListener('click', function () {
+    if (U.phase === 'downloading' || U.phase === 'ready') return;
+    if (U.available) { startUpdate(); return; }
+    el.updBtn.disabled = true;
+    updNote('Проверяю…');
+    updateGet(true).then(function (u) {
+      el.updBtn.disabled = false;
+      if (!u) { updNote('Сервер не отвечает.', true); return; }
+      if (u.error) { updNote('Не удалось проверить. Проверь интернет.', true); return; }
+      if (!u.available) updNote('У тебя последняя версия.');
+    });
+  });
+
+  /* ---------- file input ---------- */
+  el.file.addEventListener('change', function () {
+    if (el.file.files && el.file.files[0]) run(el.file.files[0]);
+  });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    el.drop.addEventListener(ev, function (e) { e.preventDefault(); el.drop.classList.add('drag'); });
+  });
+  ['dragleave', 'dragend'].forEach(function (ev) {
+    el.drop.addEventListener(ev, function () { el.drop.classList.remove('drag'); });
+  });
+  el.drop.addEventListener('drop', function (e) {
+    e.preventDefault();
+    el.drop.classList.remove('drag');
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) run(f);
+  });
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function checkServer() {
+    if (!/^https?:/.test(location.protocol)) return Promise.resolve(null);
+    return fetch('/api/health', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+  }
+
+  function formatLabel() {
+    switch (el.fmt.value) {
+      case 'mp4': return 'Скачать MP4';
+      case 'mp3': return 'Скачать MP3';
+      case 'wav24': return 'Скачать WAV 24';
+      default: return 'Скачать WAV';
+    }
+  }
+
+  function refreshDownloadLabels() {
+    el.dlVocal.textContent = formatLabel();
+    el.dlInst.textContent = formatLabel();
+  }
+
+  function fxParam(part) {
+    var fx = S.fx[part] || {};
+    var names = [];
+    if (fx.reverb) names.push('reverb');
+    if (fx.echo) names.push('echo');
+    if (fx.bass) names.push('bass');
+    if (fx.treble) names.push('treble');
+    if (fx.speed) names.push('speed');
+    return names.join(',');
+  }
+
+  function serverDownload(part) {
+    var a = document.createElement('a');
+    var fx = fxParam(part);
+    a.href = '/api/download?id=' + encodeURIComponent(S.jobId) +
+      '&part=' + part + '&format=' + encodeURIComponent(el.fmt.value) +
+      (fx ? '&fx=' + encodeURIComponent(fx) : '');
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  el.fmt.addEventListener('change', refreshDownloadLabels);
+
+  function run(file) {
+    if (!file) return;
+    stopPlayback();
+    S.baseName = file.name.replace(/\.[^.]+$/, '') || 'song';
+    setStatus('Читаю файл…', 0.03);
+
+    setTimeout(async function () {
+      var health = await checkServer();
+      if (health && health.ok) await runServer(file);
+      else await runLocal(file);
+    }, 40);
+  }
+
+  async function fileToWav(file) {
+    var ctx = audioCtx();
+    var data = await file.arrayBuffer();
+    var audio = await ctx.decodeAudioData(data);
+    var chans = [];
+    var chCount = Math.min(2, audio.numberOfChannels);
+    for (var c = 0; c < chCount; c++) chans.push(audio.getChannelData(c));
+    if (chCount === 1) chans.push(chans[0]);
+    return { blob: encodeWav(chans, audio.sampleRate), duration: audio.duration };
+  }
+
+  var activeJob = null;
+
+  function stopEtaTimer() {
+    if (activeJob && activeJob.timer) clearInterval(activeJob.timer);
+  }
+
+  function startEtaTimer(jobId, seconds, startedAt) {
+    stopEtaTimer();
+    activeJob = { id: jobId, timer: 0, cancelled: false };
+    var total = seconds * (quality === 'best' ? 2.6 : 1) + 20;
+    function paint() {
+      var spent = (Date.now() - startedAt) / 1000;
+      var left = Math.max(0, total - spent);
+      el.statusHint.textContent = 'Работает ' + fmt(spent) + ' · осталось примерно ' + fmt(left) + ' из ' + fmt(total);
+    }
+    paint();
+    activeJob.timer = setInterval(paint, 1000);
+    el.cancelJob.hidden = false;
+  }
+
+  async function runServer(file) {
+    setStatus('Готовлю файл…', 0.04);
+    var upload;
+    try {
+      upload = await fileToWav(file);
+    } catch (e) {
+      setStatus('Не получилось прочитать этот файл. Попробуй MP3, M4A, WAV или OGG.', 0, true);
+      return;
+    }
+    setStatus('Отправляю файл в нейросеть…', 0.06);
+    var res;
+    try {
+      res = await fetch('/api/separate', {
+        method: 'POST',
+        headers: {
+          'X-Filename': encodeURIComponent(S.baseName + '.wav'),
+          'X-Quality': quality,
+          'X-Duration': String(Math.round(upload.duration))
+        },
+        body: upload.blob
+      });
+    } catch (e) {
+      setStatus('Локальный сервер не отвечает. Запусти «Запустить.bat».', 0, true);
+      return;
+    }
+    if (!res.ok) {
+      setStatus('Сервер не принял файл (код ' + res.status + ').', 0, true);
+      return;
+    }
+    var info = await res.json();
+    var id = info.id;
+    startEtaTimer(id, upload.duration, Date.now());
+
+    while (true) {
+      await sleep(600);
+      if (activeJob && activeJob.cancelled) return;
+      var st;
+      try {
+        st = await (await fetch('/api/status?id=' + id, { cache: 'no-store' })).json();
+      } catch (e) {
+        stopEtaTimer();
+        el.cancelJob.hidden = true;
+        setStatus('Связь с локальным сервером потеряна.', 0, true);
+        return;
+      }
+      if (st.state === 'error') {
+        stopEtaTimer();
+        el.cancelJob.hidden = true;
+        setStatus(st.message || 'Ошибка нейросети.', 0, true);
+        return;
+      }
+      if (st.state === 'done') break;
+      setStatus(st.message || 'Нейросеть отделяет вокал…', 0.08 + (st.progress || 0) * 0.85);
+    }
+    stopEtaTimer();
+    el.cancelJob.hidden = true;
+
+    setStatus('Загружаю дорожки…', 0.95);
+    var vocBytes = await (await fetch('/api/stem?id=' + id + '&part=vocals')).arrayBuffer();
+    var instBytes = await (await fetch('/api/stem?id=' + id + '&part=other')).arrayBuffer();
+    var ctx = audioCtx();
+    var vb, ib;
+    try {
+      vb = await ctx.decodeAudioData(vocBytes.slice(0));
+      ib = await ctx.decodeAudioData(instBytes.slice(0));
+    } catch (e) {
+      setStatus('Не получилось прочитать дорожки от сервера.', 0, true);
+      return;
+    }
+    S.jobId = id;
+    showStems(vb, ib, {
+      engine: 'нейросеть Demucs',
+      mono: false,
+      jobId: id,
+      files: {
+        vocal: new Blob([vocBytes], { type: 'audio/wav' }),
+        inst: new Blob([instBytes], { type: 'audio/wav' })
+      }
+    });
+  }
+
+  async function runLocal(file) {
+    var ctx = audioCtx();
+    if (ctx.state === 'suspended') ctx.resume();
+    var audio;
+    try {
+      var data = await file.arrayBuffer();
+      audio = await ctx.decodeAudioData(data);
+    } catch (err) {
+      setStatus('Не получилось прочитать файл. Попробуй MP3, WAV, M4A или OGG.', 0, true);
+      return;
+    }
+
+    var L = audio.getChannelData(0);
+    var R = audio.numberOfChannels > 1 ? audio.getChannelData(1) : L;
+    setStatus('Разделяю дорожки…', 0.06);
+
+    var res;
+    try {
+      res = await globalThis.SplittoDSP.separate({
+        left: L,
+        right: R,
+        sampleRate: audio.sampleRate,
+        fftSize: 2048,
+        hop: 512,
+        contrast: 1.5,
+        onProgress: function (p) { setStatus('Разделяю дорожки…', 0.06 + p * 0.9); }
+      });
+    } catch (err) {
+      setStatus('Ошибка при обработке звука. Попробуй другой файл.', 0, true);
+      return;
+    }
+
+    var sr = audio.sampleRate;
+    var vb = ctx.createBuffer(2, res.vocalsLeft.length, sr);
+    vb.getChannelData(0).set(res.vocalsLeft);
+    vb.getChannelData(1).set(res.vocalsRight);
+    var ib = ctx.createBuffer(2, res.instrumentalLeft.length, sr);
+    ib.getChannelData(0).set(res.instrumentalLeft);
+    ib.getChannelData(1).set(res.instrumentalRight);
+
+    showStems(vb, ib, {
+      engine: 'быстрый режим (без нейросети)',
+      mono: res.isMono,
+      files: null
+    });
+  }
+
+  function showStems(vb, ib, info) {
+    var ctx = audioCtx();
+    if (master) { try { master.disconnect(); } catch (e) {} }
+    master = ctx.createGain();
+    master.gain.value = 0.95;
+    master.connect(ctx.destination);
+    gainVocal = ctx.createGain();
+    gainInst = ctx.createGain();
+    gainVocal.connect(master);
+    gainInst.connect(master);
+    applyGains();
+
+    S.buffers = { vocal: vb, inst: ib };
+    S.files = info.files || null;
+    S.jobId = info.jobId || null;
+    S.isMono = !!info.mono;
+    S.fx = { vocal: { reverb: false, echo: false, bass: false, treble: false, speed: false },
+             inst: { reverb: false, echo: false, bass: false, treble: false, speed: false } };
+    document.querySelectorAll('.fx-list input').forEach(function (cb) { cb.checked = false; });
+    el.fmtWrap.hidden = !S.jobId;
+    refreshDownloadLabels();
+    S.sampleRate = vb.sampleRate;
+    duration = vb.duration;
+    offset = 0;
+
+    el.studio.classList.remove('hidden');
+    el.drop.classList.add('hidden');
+    el.time.textContent = '0:00 / ' + fmt(duration);
+    el.meta.textContent = info.engine + (info.mono ? ' · вокал почти не отделим' : '');
+    setStatus('Готово', 1);
+    setTimeout(function () { if (el.statusPct.textContent === '100%') el.status.hidden = true; }, 900);
+
+    computePeaks();
+    drawWave();
+    el.playhead.style.opacity = '0';
+    el.studio.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------- playback ---------- */
+  function applyGains() {
+    if (!gainVocal || !gainInst) return;
+    gainVocal.gain.value = muted.vocal ? 0 : el.volVocal.value / 100;
+    gainInst.gain.value = muted.inst ? 0 : el.volInst.value / 100;
+  }
+
+  var impulseBuffer = null;
+  function getImpulse(ctx) {
+    if (impulseBuffer && impulseBuffer.sampleRate === ctx.sampleRate) return impulseBuffer;
+    var rate = ctx.sampleRate;
+    var length = Math.round(rate * 1.2);
+    var buf = ctx.createBuffer(2, length, rate);
+    for (var c = 0; c < 2; c++) {
+      var data = buf.getChannelData(c);
+      for (var i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.5);
+    }
+    impulseBuffer = buf;
+    return buf;
+  }
+
+  function buildChain(ctx, fx, destination) {
+    var input = ctx.createGain();
+    var node = input;
+    if (fx.bass) {
+      var bass = ctx.createBiquadFilter(); bass.type = 'lowshelf'; bass.frequency.value = 200; bass.gain.value = 8;
+      node.connect(bass); node = bass;
+    }
+    if (fx.treble) {
+      var treble = ctx.createBiquadFilter(); treble.type = 'highshelf'; treble.frequency.value = 4000; treble.gain.value = 6;
+      node.connect(treble); node = treble;
+    }
+    var echoOut = ctx.createGain();
+    if (fx.echo) {
+      var delay = ctx.createDelay(1); delay.delayTime.value = 0.35;
+      var feedback = ctx.createGain(); feedback.gain.value = 0.35;
+      var wet = ctx.createGain(); wet.gain.value = 0.4;
+      var dry = ctx.createGain(); dry.gain.value = 1;
+      node.connect(delay); delay.connect(feedback); feedback.connect(delay);
+      delay.connect(wet); wet.connect(echoOut);
+      node.connect(dry); dry.connect(echoOut);
+    } else {
+      node.connect(echoOut);
+    }
+    var finalOut = ctx.createGain();
+    if (fx.reverb) {
+      var conv = ctx.createConvolver(); conv.buffer = getImpulse(ctx);
+      var wet = ctx.createGain(); wet.gain.value = 0.35;
+      var dry = ctx.createGain(); dry.gain.value = 1;
+      echoOut.connect(conv); conv.connect(wet); wet.connect(finalOut);
+      echoOut.connect(dry); dry.connect(finalOut);
+    } else {
+      echoOut.connect(finalOut);
+    }
+    finalOut.connect(destination);
+    return { input: input, speed: fx.speed ? 1.25 : 1 };
+  }
+
+  function stopSources() {
+    srcs.forEach(function (s) { try { s.stop(); } catch (e) {} try { s.disconnect(); } catch (e) {} });
+    srcs = [];
+  }
+
+  function startPlayback(at) {
+    if (!S.buffers) return;
+    stopSources();
+    var ctx = audioCtx();
+    if (ctx.state === 'suspended') ctx.resume();
+    if (at >= duration - 0.05) at = 0;
+    var when = ctx.currentTime + 0.06;
+    var chainV = buildChain(ctx, S.fx.vocal, gainVocal);
+    var chainI = buildChain(ctx, S.fx.inst, gainInst);
+    var s1 = ctx.createBufferSource(); s1.buffer = S.buffers.vocal; s1.playbackRate.value = chainV.speed; s1.connect(chainV.input);
+    var s2 = ctx.createBufferSource(); s2.buffer = S.buffers.inst; s2.playbackRate.value = chainI.speed; s2.connect(chainI.input);
+    s1.start(when, at); s2.start(when, at);
+    srcs = [s1, s2];
+    startAt = when - at;
+    playing = true;
+    el.play.innerHTML = PAUSE_SVG;
+    el.playhead.style.opacity = '1';
+    tick();
+  }
+
+  function pausePlayback() {
+    if (playing) {
+      offset = Math.max(0, audioCtx().currentTime - startAt);
+      stopSources();
+    }
+    playing = false;
+    cancelAnimationFrame(rafId);
+    el.play.innerHTML = PLAY_SVG;
+  }
+
+  function stopPlayback() {
+    pausePlayback();
+    offset = 0;
+    if (el.studio && !el.studio.classList.contains('hidden')) {
+      updateTime(0);
+    }
+  }
+
+  function updateTime(t) {
+    t = Math.max(0, Math.min(duration, t));
+    el.time.textContent = fmt(t) + ' / ' + fmt(duration);
+    var box = el.wave.parentElement.getBoundingClientRect();
+    var x = duration > 0 ? (t / duration) * box.width : 0;
+    el.playhead.style.transform = 'translateX(' + Math.max(0, x).toFixed(1) + 'px)';
+  }
+
+  function tick() {
+    if (!playing) return;
+    var t = audioCtx().currentTime - startAt;
+    if (t >= duration) {
+      pausePlayback();
+      offset = 0;
+      updateTime(0);
+      el.playhead.style.opacity = '0';
+      return;
+    }
+    updateTime(t);
+    rafId = requestAnimationFrame(tick);
+  }
+
+  el.play.addEventListener('click', function () {
+    if (playing) pausePlayback(); else startPlayback(offset);
+  });
+
+  el.wave.addEventListener('click', function (e) {
+    if (!S.buffers) return;
+    var r = el.wave.getBoundingClientRect();
+    var p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    var at = p * duration;
+    if (playing) startPlayback(at); else { offset = at; updateTime(at); el.playhead.style.opacity = at > 0 ? '1' : '0'; }
+  });
+
+  /* ---------- stem controls ---------- */
+  [el.volVocal, el.volInst].forEach(function (inp) {
+    inp.addEventListener('input', function () {
+      el.volVocalVal.textContent = el.volVocal.value + '%';
+      el.volInstVal.textContent = el.volInst.value + '%';
+      fillSlider(el.volVocal);
+      fillSlider(el.volInst);
+      applyGains();
+    });
+  });
+
+  function bindMute(btn, key) {
+    btn.addEventListener('click', function () {
+      muted[key] = !muted[key];
+      btn.setAttribute('aria-pressed', muted[key] ? 'true' : 'false');
+      btn.textContent = muted[key] ? 'Включить' : 'Выключить';
+      applyGains();
+    });
+  }
+  bindMute(el.muteVocal, 'vocal');
+  bindMute(el.muteInst, 'inst');
+
+  document.querySelectorAll('.fx-list input').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      var part = cb.getAttribute('data-part');
+      var fx = cb.getAttribute('data-fx');
+      S.fx[part][fx] = cb.checked;
+      if (playing) {
+        var t = offset;
+        pausePlayback();
+        startPlayback(t);
+      }
+    });
+  });
+
+  el.cancelJob.addEventListener('click', function () {
+    if (activeJob) {
+      var id = activeJob.id;
+      activeJob.cancelled = true;
+      stopEtaTimer();
+      fetch('/api/cancel?id=' + id, { cache: 'no-store' }).catch(function () {});
+      activeJob = null;
+    }
+    el.cancelJob.hidden = true;
+    setStatus('Отменено.', 0, true);
+    setTimeout(function () {
+      if (!playing) el.status.hidden = true;
+      el.status.classList.remove('error');
+    }, 1400);
+  });
+
+  el.again.addEventListener('click', function () {
+    stopPlayback();
+    el.studio.classList.add('hidden');
+    el.drop.classList.remove('hidden');
+    el.status.hidden = true;
+    el.file.value = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  /* ---------- waveform ---------- */
+  function computePeaks() {
+    var w = Math.max(1, Math.round(el.wave.getBoundingClientRect().width));
+    S.peaksW = w;
+    var voc = S.buffers.vocal.getChannelData(0);
+    var l = S.buffers.inst.getChannelData(0), r = S.buffers.inst.getChannelData(1);
+    var mix = new Float32Array(l.length);
+    for (var i = 0; i < l.length; i++) mix[i] = (Math.abs(l[i]) + Math.abs(r[i])) * 0.5;
+    var pv = envelopeOf(voc, w);
+    var pi = envelopeOf(mix, w);
+    // one shared scale, so the two lanes show their real loudness ratio
+    var top = 0, j;
+    for (j = 0; j < w; j++) {
+      if (pv[j] > top) top = pv[j];
+      if (pi[j] > top) top = pi[j];
+    }
+    if (top > 0) {
+      var k = 1.25 / top;
+      for (j = 0; j < w; j++) {
+        pv[j] = Math.min(1, pv[j] * k);
+        pi[j] = Math.min(1, pi[j] * k);
+      }
+    }
+    S.peaksV = pv;
+    S.peaksI = pi;
+  }
+
+  function envelopeOf(data, width) {
+    var out = new Float32Array(width);
+    var step = data.length / width;
+    var i, j, a, b, sum, cnt;
+    for (i = 0; i < width; i++) {
+      a = Math.floor(i * step);
+      b = Math.min(data.length, Math.floor((i + 1) * step));
+      if (b <= a) b = a + 1;
+      sum = 0; cnt = 0;
+      for (j = a; j < b; j++) {
+        var v = data[j];
+        sum += v * v;
+        cnt++;
+      }
+      out[i] = Math.sqrt(sum / Math.max(1, cnt));
+    }
+    return out;
+  }
+
+  function drawWave() {
+    if (!S.peaksV) return;
+    var cv = el.wave;
+    var rect = cv.getBoundingClientRect();
+    var w = Math.max(1, Math.round(rect.width));
+    var h = Math.max(1, Math.round(rect.height));
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (S.peaksW !== w) computePeaks();
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    var g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    var laneH = h / 2;
+    drawLane(g, S.peaksV, 0, laneH, w, '#ff6cd0', '#8b6cff');
+    drawLane(g, S.peaksI, laneH, laneH, w, '#39e0e6', '#4b8bff');
+    g.strokeStyle = 'rgba(255,255,255,.07)';
+    g.beginPath();
+    g.moveTo(0, Math.round(laneH) + 0.5);
+    g.lineTo(w, Math.round(laneH) + 0.5);
+    g.stroke();
+  }
+
+  function drawLane(g, peaks, top, height, width, c1, c2) {
+    var midY = top + height / 2;
+    var grad = g.createLinearGradient(0, 0, width, 0);
+    grad.addColorStop(0, c1);
+    grad.addColorStop(1, c2);
+    g.fillStyle = grad;
+    var half = height * 0.42;
+    for (var x = 0; x < width; x++) {
+      var v = peaks[x] || 0;
+      var bh = Math.max(1, v * half);
+      g.fillRect(x, midY - bh, 1, bh * 2);
+    }
+  }
+
+  var resizeTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      if (!S.buffers) return;
+      S.peaksW = 0;
+      drawWave();
+      if (playing) updateTime(audioCtx().currentTime - startAt);
+    }, 120);
+  });
+
+  /* ---------- WAV download ---------- */
+  function encodeWav(channels, sampleRate) {
+    // used for downloads and for the WAV we send to the local server
+    var numCh = channels.length;
+    var len = channels[0].length;
+    var bytes = 44 + len * numCh * 2;
+    var buf = new ArrayBuffer(bytes);
+    var view = new DataView(buf);
+    function str(off, s) { for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); view.setUint32(4, bytes - 8, true); str(8, 'WAVE');
+    str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, numCh, true); view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * numCh * 2, true); view.setUint16(32, numCh * 2, true);
+    view.setUint16(34, 16, true); str(36, 'data'); view.setUint32(40, len * numCh * 2, true);
+    var off = 44, i, c, v;
+    for (i = 0; i < len; i++) {
+      for (c = 0; c < numCh; c++) {
+        v = channels[c][i];
+        if (v > 1) v = 1; else if (v < -1) v = -1;
+        view.setInt16(off, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+        off += 2;
+      }
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  el.dlVocal.addEventListener('click', function () {
+    if (!S.buffers) return;
+    if (S.jobId) { serverDownload('vocals'); return; }
+    if (S.files && S.files.vocal) { download(S.files.vocal, S.baseName + ' — вокал.wav'); return; }
+    var l = S.buffers.vocal.getChannelData(0);
+    var r = S.buffers.vocal.getChannelData(1);
+    download(encodeWav([l, r], S.sampleRate), S.baseName + ' — вокал.wav');
+  });
+
+  el.dlInst.addEventListener('click', function () {
+    if (!S.buffers) return;
+    if (S.jobId) { serverDownload('other'); return; }
+    if (S.files && S.files.inst) { download(S.files.inst, S.baseName + ' — мелодия.wav'); return; }
+    var l = S.buffers.inst.getChannelData(0);
+    var r = S.buffers.inst.getChannelData(1);
+    download(encodeWav([l, r], S.sampleRate), S.baseName + ' — мелодия.wav');
+  });
+})();
+</script>
+</body>
+</html>
