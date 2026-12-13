@@ -830,7 +830,11 @@
   function renderUpdate(u) {
     U.available = !!u.available;
     U.phase = u.phase || 'idle';
-    if (u.phase === 'downloading') {
+    if (u.preparing) {
+      el.updBtn.disabled = true;
+      el.updBtn.textContent = 'Подготавливаю';
+      updNote(u.prepare_message || ('Подготавливаю обновление: ' + Math.round((u.prepare_download || 0) * 100) + '%'));
+    } else if (u.phase === 'downloading') {
       el.updBtn.disabled = true;
       el.updBtn.textContent = 'Обновляюсь';
       updNote('Скачиваю обновление: ' + Math.round((u.download || 0) * 100) + '%');
@@ -845,7 +849,7 @@
     } else if (U.available) {
       el.updBtn.disabled = false;
       el.updBtn.textContent = 'Обновить до ' + u.latest;
-      updNote('Вышла новая версия.');
+      updNote(u.prepared ? 'Обновление готово, установка будет быстрой.' : 'Вышла новая версия.');
     } else {
       el.updBtn.disabled = false;
       el.updBtn.textContent = 'Проверить обновление';

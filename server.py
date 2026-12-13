@@ -112,10 +112,12 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 120 * 1024 * 1024  # 120 MB
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 UPDATE_OWNER = "piptiktrofim5-dot"
 UPDATE_REPO = "split-app"
 UPDATE_LOCK = threading.Lock()
+PREPARE_EVENT = threading.Event()
+PREPARE_EVENT.set()
 UPDATE = {
     "checked_at": 0.0,
     "latest": "",
@@ -130,6 +132,13 @@ UPDATE = {
     "phase": "idle",       # idle | downloading | ready | failed
     "download": 0.0,
     "message": "",
+    "prepared_exe": "",
+    "prepared_version": "",
+    "preparing": False,
+    "prepare_download": 0.0,
+    "prepare_message": "",
+    "prepare_error": "",
+    "prepared": False,
 }
 
 JOBS = {}
@@ -356,6 +365,8 @@ def check_update(force=False):
                 info["full_size"] = int(full_asset.get("size") or 0)
                 info["url"] = info["full_url"]
                 info["size"] = info["full_size"]
+            if FROZEN:
+                start_prepare_update(info)
             else:
                 info["mode"] = "full"
                 info["error"] = "в последней версии нет файла exe"
@@ -371,7 +382,7 @@ def check_update(force=False):
         return dict(UPDATE)
 
 
-def _download_file(url, dest):
+def _download_file(url, dest, progress_key="download"):
     """Download one file and return its size."""
     req = urllib.request.Request(url, headers={"User-Agent": "Split/" + VERSION})
     with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as out:
@@ -385,8 +396,80 @@ def _download_file(url, dest):
             got += len(chunk)
             with UPDATE_LOCK:
                 if total:
-                    UPDATE["download"] = min(0.99, got / total)
+                    UPDATE[progress_key] = min(0.99, got / total)
     return got
+
+
+def start_prepare_update(info):
+    """Start a background download and patch application for a newer version."""
+    latest = str(info.get("latest") or "")
+    if not FROZEN or not latest:
+        return
+    with UPDATE_LOCK:
+        if UPDATE.get("preparing"):
+            return
+        if UPDATE.get("prepared_version") == latest and UPDATE.get("prepared_exe") and os.path.isfile(UPDATE["prepared_exe"]):
+            return
+        UPDATE["preparing"] = True
+        UPDATE["prepare_download"] = 0.0
+        UPDATE["prepare_message"] = "Подготавливаю обновление…"
+        UPDATE["prepare_error"] = ""
+        UPDATE["prepared"] = False
+        PREPARE_EVENT.clear()
+    threading.Thread(target=_prepare_update, args=(info,), daemon=True, name="prepare-update").start()
+
+
+def _prepare_update(info):
+    """Download and apply an update in the background."""
+    latest = str(info.get("latest") or "")
+    mode = info.get("mode", "full")
+    url = info.get("url", "")
+    patch_url = info.get("patch_url", "")
+    full_url = info.get("full_url", "") or url
+    folder = tempfile.mkdtemp(prefix="split-prepare-")
+    new_exe = os.path.join(folder, "split-prepared.exe")
+    try:
+        if mode == "patch":
+            patch_path = os.path.join(folder, "update.bspatch")
+            _download_file(patch_url, patch_path, "prepare_download")
+            if os.path.getsize(patch_path) < 1:
+                raise RuntimeError("файл обновления слишком маленький")
+            with UPDATE_LOCK:
+                UPDATE["prepare_download"] = 1.0
+                UPDATE["prepare_message"] = "Применяю обновление…"
+            target = os.path.abspath(sys.executable)
+            with open(target, "rb") as f:
+                old_data = f.read()
+            with open(patch_path, "rb") as f:
+                patch_data = f.read()
+            new_data = bsdiff4.patch(old_data, patch_data)
+            if len(new_data) < 20 * 1024 * 1024:
+                raise RuntimeError("файл обновления слишком маленький")
+            with open(new_exe, "wb") as out:
+                out.write(new_data)
+        else:
+            _download_file(full_url, new_exe, "prepare_download")
+            if os.path.getsize(new_exe) < 20 * 1024 * 1024:
+                raise RuntimeError("файл обновления слишком маленький")
+        with UPDATE_LOCK:
+            UPDATE["prepared_exe"] = new_exe
+            UPDATE["prepared_version"] = latest
+            UPDATE["prepared"] = True
+            UPDATE["prepare_download"] = 1.0
+            UPDATE["prepare_message"] = "Обновление готово."
+            UPDATE["preparing"] = False
+            UPDATE["prepare_error"] = ""
+        log_line("update prepared: %s (%d bytes)" % (latest, os.path.getsize(new_exe)))
+    except Exception as exc:
+        log_line("prepare failed: %s" % exc)
+        shutil.rmtree(folder, ignore_errors=True)
+        with UPDATE_LOCK:
+            UPDATE["preparing"] = False
+            UPDATE["prepared"] = False
+            UPDATE["prepare_error"] = str(exc)
+            UPDATE["prepare_message"] = "Не удалось подготовить обновление: %s" % exc
+    finally:
+        PREPARE_EVENT.set()
 
 
 def download_update():
@@ -396,6 +479,27 @@ def download_update():
         url = UPDATE["url"]
         full_url = UPDATE.get("full_url", "")
         full_size = int(UPDATE.get("full_size") or 0)
+        latest = UPDATE.get("latest", "")
+        prepared_exe = UPDATE.get("prepared_exe", "")
+        prepared_version = UPDATE.get("prepared_version", "")
+        preparing = UPDATE.get("preparing", False)
+    if preparing and not (prepared_exe and prepared_version == latest and os.path.isfile(prepared_exe)):
+        PREPARE_EVENT.wait(timeout=180)
+        with UPDATE_LOCK:
+            prepared_exe = UPDATE.get("prepared_exe", "")
+            prepared_version = UPDATE.get("prepared_version", "")
+            preparing = UPDATE.get("preparing", False)
+    if prepared_exe and prepared_version == latest and os.path.isfile(prepared_exe):
+        with UPDATE_LOCK:
+            UPDATE["phase"] = "ready"
+            UPDATE["download"] = 1.0
+            UPDATE["message"] = "Обновление скачано. Программа перезапускается."
+            UPDATE["prepared_exe"] = ""
+            UPDATE["prepared"] = False
+            UPDATE["prepare_message"] = "Обновление применено."
+        start_updater(prepared_exe)
+        return
+    with UPDATE_LOCK:
         UPDATE["phase"] = "downloading"
         UPDATE["download"] = 0.0
         UPDATE["message"] = "Скачиваю обновление…"
