@@ -22,6 +22,16 @@ _EXCLUDED_TORCH_DLLS = {
     "cudnn_cnn64_9.dll",
     "cudnn_engines_precompiled64_9.dll",
     "curand64_10.dll",
+    "cusolverMg64_11.dll",
+    "nvrtc64_120_0.dll",
+    "nvrtc64_120_0.alt.dll",
+    "nvrtc-builtins64_128.dll",
+    "nvperf_host.dll",
+    "nvperf_target.dll",
+    "caffe2_nvrtc.dll",
+    "cusolver64_11.dll",
+    "cusparse64_12.dll",
+    "nvJitLink_120_0.dll",
 }
 
 a = Analysis(
