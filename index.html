@@ -175,7 +175,7 @@
   .status.error .bar i { background: #ffffff; box-shadow: 0 0 18px rgba(255,255,255,.5); }
   .status.error .eq { display: none; }
 
-  .studio { margin-top: 36px; }
+  .studio { margin-top: 36px; scroll-margin-top: 84px; }
   .studio.hidden { display: none; }
   .card {
     background: linear-gradient(180deg, rgba(255,255,255,.062), rgba(255,255,255,.02));
@@ -191,6 +191,7 @@
     color: rgba(255,255,255,.66); background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.05);
   }
   .lane-tag i { width: 7px; height: 7px; border-radius: 50%; }
+  .lane-tags { display: flex; gap: 14px; flex-wrap: wrap; }
   .lane-tag.vocal i { background: #ffffff; box-shadow: 0 0 10px rgba(255,255,255,.9); }
   .lane-tag.inst i { background: #b8b8b8; box-shadow: 0 0 10px rgba(255,255,255,.55); }
   .player-head .spacer { flex: 1 1 auto; }
@@ -373,7 +374,7 @@
 <main class="wrap">
   <section class="hero">
     <h1>Вокал и мелодия<span class="line2">отдельно друг от друга</span></h1>
-    <p class="lead">Загрузи песню — нейросеть разделит её на две дорожки. Слушай голос без музыки, музыку без голоса и скачивай обе.</p>
+    <p class="lead">Загрузи песню — нейросеть разделит её на вокал, барабаны, бас и остальное. Слушай каждую дорожку отдельно и скачивай любую.</p>
 
     <div id="quality" class="quality hidden" role="group" aria-label="Качество разделения">
       <button id="qBest" class="q" type="button" aria-pressed="true">Точно<small>точная модель · дольше</small></button>
@@ -412,8 +413,7 @@
   <section id="studio" class="studio hidden">
     <div class="card player">
       <div class="player-head">
-        <span class="lane-tag vocal"><i></i>Вокал</span>
-        <span class="lane-tag inst"><i></i>Мелодия</span>
+        <span id="laneTags" class="lane-tags"></span>
         <span class="spacer"></span>
         <span id="meta" class="meta"></span>
         <label id="fmtWrap" class="fmt" hidden>
@@ -423,6 +423,8 @@
             <option value="wav24">WAV 24 бита</option>
             <option value="mp4">MP4</option>
             <option value="mp3">MP3</option>
+            <option value="flac">FLAC</option>
+            <option value="ogg">OGG</option>
           </select>
         </label>
       </div>
@@ -438,80 +440,7 @@
       </div>
     </div>
 
-    <div class="stems">
-      <article class="card stem" style="--c1:#ffffff;--c2:#a8a8a8">
-        <div class="stem-head">
-          <span class="pill">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
-          </span>
-          <div>
-            <h3>Вокал</h3>
-            <p class="sub">Голос и бэки</p>
-          </div>
-        </div>
-        <div class="vol">
-          <span>Громкость</span>
-          <span class="vol-line">
-            <input id="volVocal" type="range" min="0" max="150" value="100" style="--fill:#ffffff" />
-            <b id="volVocalVal">100%</b>
-          </span>
-        </div>
-        <div class="fx">
-          <div class="fx-title">Эффекты</div>
-          <div class="fx-list">
-            <label><input type="checkbox" data-part="vocal" data-fx="reverb" /> Реверб</label>
-            <label><input type="checkbox" data-part="vocal" data-fx="echo" /> Эхо</label>
-            <label><input type="checkbox" data-part="vocal" data-fx="bass" /> Бас</label>
-            <label><input type="checkbox" data-part="vocal" data-fx="treble" /> Высокие</label>
-            <label><input type="checkbox" data-part="vocal" data-fx="speed" /> Ускорить</label>
-          </div>
-        </div>
-        <div class="stem-actions">
-          <button id="muteVocal" class="btn-soft" type="button" aria-pressed="false">Выключить</button>
-          <button id="dlVocal" class="btn-soft accent" type="button">Скачать WAV</button>
-        </div>
-      </article>
-
-      <article class="card stem" style="--c1:#dcdcdc;--c2:#858585">
-        <div class="stem-head">
-          <span class="pill">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M9 18V6l10-2v12" />
-              <circle cx="6.5" cy="18" r="2.5" />
-              <circle cx="16.5" cy="16" r="2.5" />
-            </svg>
-          </span>
-          <div>
-            <h3>Мелодия</h3>
-            <p class="sub">Бит, бас, инструменты</p>
-          </div>
-        </div>
-        <div class="vol">
-          <span>Громкость</span>
-          <span class="vol-line">
-            <input id="volInst" type="range" min="0" max="150" value="100" style="--fill:#c2c2c2" />
-            <b id="volInstVal">100%</b>
-          </span>
-        </div>
-        <div class="fx">
-          <div class="fx-title">Эффекты</div>
-          <div class="fx-list">
-            <label><input type="checkbox" data-part="inst" data-fx="reverb" /> Реверб</label>
-            <label><input type="checkbox" data-part="inst" data-fx="echo" /> Эхо</label>
-            <label><input type="checkbox" data-part="inst" data-fx="bass" /> Бас</label>
-            <label><input type="checkbox" data-part="inst" data-fx="treble" /> Высокие</label>
-            <label><input type="checkbox" data-part="inst" data-fx="speed" /> Ускорить</label>
-          </div>
-        </div>
-        <div class="stem-actions">
-          <button id="muteInst" class="btn-soft" type="button" aria-pressed="false">Выключить</button>
-          <button id="dlInst" class="btn-soft accent" type="button">Скачать WAV</button>
-        </div>
-      </article>
-    </div>
+    <div id="stems" class="stems"></div>
   </section>
 
   <section id="how" class="how">
@@ -530,7 +459,7 @@
       <div class="card step">
         <span class="num">3</span>
         <h3>Слушай и качай</h3>
-        <p>Две дорожки: вокал и мелодия. Громкость своя у каждой, обе можно скачать в WAV.</p>
+        <p>Четыре дорожки: вокал, барабаны, бас и остальное. Громкость и эффекты свои у каждой, любую можно скачать.</p>
       </div>
     </div>
   </section>
@@ -743,23 +672,48 @@
     status: $('status'), statusText: $('statusText'), statusPct: $('statusPct'), statusBar: $('statusBar'),
     studio: $('studio'), wave: $('wave'), playhead: $('playhead'),
     play: $('play'), time: $('time'), meta: $('meta'), again: $('again'),
-    volVocal: $('volVocal'), volInst: $('volInst'),
-    volVocalVal: $('volVocalVal'), volInstVal: $('volInstVal'),
-    muteVocal: $('muteVocal'), muteInst: $('muteInst'),
-    dlVocal: $('dlVocal'), dlInst: $('dlInst'),
+    stems: $('stems'), laneTags: $('laneTags'),
     upd: $('upd'), updVer: $('updVer'), updBtn: $('updBtn'), updNote: $('updNote')
   };
 
   var PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
   var PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
 
+  var ICON_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  var ICON_DRUM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v6c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg>';
+  var ICON_BASS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12v3M8 8v11M12 10v7M16 6v15M20 12v3"/></svg>';
+  var ICON_NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>';
+
+  var STEM_INFO = {
+    vocals: { title: 'Вокал', sub: 'Голос и бэки', c1: '#ffffff', c2: '#a8a8a8', icon: ICON_MIC },
+    drums: { title: 'Барабаны', sub: 'Бит и ритм', c1: '#e6e6e6', c2: '#8f8f8f', icon: ICON_DRUM },
+    bass: { title: 'Бас', sub: 'Низкие ноты', c1: '#cfcfcf', c2: '#787878', icon: ICON_BASS },
+    other: { title: 'Остальное', sub: 'Инструменты и эффекты', c1: '#b4b4b4', c2: '#5f5f5f', icon: ICON_NOTE }
+  };
+  var FX_LIST = [
+    ['reverb', 'Реверб'], ['echo', 'Эхо'], ['bass', 'Бас'],
+    ['treble', 'Высокие'], ['speed', 'Ускорить']
+  ];
+
+  /* ---------- remember the last choice ---------- */
+  var LS_KEY = 'split.settings.v1';
+  function loadSettings() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function saveSettings(patch) {
+    var s = loadSettings();
+    for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) s[k] = patch[k];
+    try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+
   var ac = null;
-  var master = null, gainVocal = null, gainInst = null;
+  var master = null;
   var srcs = [], playing = false, startAt = 0, offset = 0, duration = 0, rafId = 0;
-  var S = { buffers: null, files: null, jobId: null, baseName: 'song', isMono: false, peaksV: null, peaksI: null, peaksW: 0, sampleRate: 0,
-    fx: { vocal: { reverb: false, echo: false, bass: false, treble: false, speed: false },
-          inst: { reverb: false, echo: false, bass: false, treble: false, speed: false } } };
-  var muted = { vocal: false, inst: false };
+  var S = {
+    stems: [], buffers: {}, gains: {}, files: {}, fx: {}, muted: {}, vol: {},
+    peaks: {}, peaksW: 0, jobId: null, baseName: 'song', sampleRate: 0
+  };
+  var HS = { max_upload: 1600 * 1024 * 1024, stems: ['vocals', 'drums', 'bass', 'other'] };
 
   function audioCtx() {
     if (!ac) {
@@ -769,11 +723,16 @@
     return ac;
   }
 
-  function fmt(t) {
+  function timeText(t) {
     t = Math.max(0, t);
     var m = Math.floor(t / 60);
     var s = Math.floor(t % 60);
     return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function sizeText(bytes) {
+    if (bytes >= 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' ГБ';
+    return Math.round(bytes / (1024 * 1024)) + ' МБ';
   }
 
   function setStatus(text, p, isError) {
@@ -783,17 +742,22 @@
     el.statusPct.textContent = pct + '%';
     el.statusBar.style.width = pct + '%';
     el.status.classList.toggle('error', !!isError);
+    if (isError) el.statusHint.textContent = 'Можно выбрать другой файл и попробовать снова.';
+    else if (el.statusHint.textContent.indexOf('Можно выбрать') === 0) el.statusHint.textContent = '';
   }
 
   el.play.innerHTML = PLAY_SVG;
 
-  var quality = 'best';
+  var saved = loadSettings();
+  var quality = saved.quality === 'fast' ? 'fast' : 'best';
 
-  function setQuality(q) {
+  function setQuality(q, keep) {
     quality = q;
     el.qBest.setAttribute('aria-pressed', q === 'best' ? 'true' : 'false');
     el.qFast.setAttribute('aria-pressed', q === 'fast' ? 'true' : 'false');
+    if (!keep) saveSettings({ quality: q });
   }
+  setQuality(quality, true);
   el.qBest.addEventListener('click', function () { setQuality('best'); });
   el.qFast.addEventListener('click', function () { setQuality('fast'); });
 
@@ -801,20 +765,25 @@
     var max = Number(inp.max) || 100;
     inp.style.setProperty('--p', (Number(inp.value) / max) * 100 + '%');
   }
-  fillSlider(el.volVocal);
-  fillSlider(el.volInst);
 
   checkServer().then(function (h) {
     var online = !!(h && h.ok);
     el.engineBadge.classList.toggle('off', !online);
     el.engineText.textContent = online ? 'нейросеть Demucs' : 'быстрый режим';
     el.quality.classList.toggle('hidden', !online);
-    if (online && h.formats) {
-      Array.prototype.slice.call(el.fmt.options).forEach(function (opt) {
-        if (h.formats.indexOf(opt.value) === -1) opt.remove();
-      });
-      refreshDownloadLabels();
+    if (online) {
+      if (h.max_upload) HS.max_upload = h.max_upload;
+      if (h.stems && h.stems.length) HS.stems = h.stems;
+      if (h.formats) {
+        Array.prototype.slice.call(el.fmt.options).forEach(function (opt) {
+          if (h.formats.indexOf(opt.value) === -1) opt.remove();
+        });
+        if (saved.format && el.fmt.querySelector('option[value="' + saved.format + '"]')) {
+          el.fmt.value = saved.format;
+        }
+      }
     }
+    refreshDownloadLabels();
     if (online && h.frozen) {
       el.upd.classList.remove('hidden');
       el.updVer.textContent = 'Версия ' + (h.version || '');
@@ -948,17 +917,21 @@
       case 'mp4': return 'Скачать MP4';
       case 'mp3': return 'Скачать MP3';
       case 'wav24': return 'Скачать WAV 24';
+      case 'flac': return 'Скачать FLAC';
+      case 'ogg': return 'Скачать OGG';
       default: return 'Скачать WAV';
     }
   }
 
   function refreshDownloadLabels() {
-    el.dlVocal.textContent = formatLabel();
-    el.dlInst.textContent = formatLabel();
+    var label = formatLabel();
+    Array.prototype.slice.call(el.stems.querySelectorAll('button.dl')).forEach(function (b) {
+      b.textContent = label;
+    });
   }
 
-  function fxParam(part) {
-    var fx = S.fx[part] || {};
+  function fxParam(stem) {
+    var fx = S.fx[stem] || {};
     var names = [];
     if (fx.reverb) names.push('reverb');
     if (fx.echo) names.push('echo');
@@ -968,11 +941,11 @@
     return names.join(',');
   }
 
-  function serverDownload(part) {
+  function serverDownload(stem) {
     var a = document.createElement('a');
-    var fx = fxParam(part);
+    var fx = fxParam(stem);
     a.href = '/api/download?id=' + encodeURIComponent(S.jobId) +
-      '&part=' + part + '&format=' + encodeURIComponent(el.fmt.value) +
+      '&part=' + encodeURIComponent(stem) + '&format=' + encodeURIComponent(el.fmt.value) +
       (fx ? '&fx=' + encodeURIComponent(fx) : '');
     a.rel = 'noopener';
     document.body.appendChild(a);
@@ -980,7 +953,10 @@
     a.remove();
   }
 
-  el.fmt.addEventListener('change', refreshDownloadLabels);
+  el.fmt.addEventListener('change', function () {
+    refreshDownloadLabels();
+    saveSettings({ format: el.fmt.value });
+  });
 
   function run(file) {
     if (!file) return;
@@ -1019,7 +995,7 @@
     function paint() {
       var spent = (Date.now() - startedAt) / 1000;
       var left = Math.max(0, total - spent);
-      el.statusHint.textContent = 'Работает ' + fmt(spent) + ' · осталось примерно ' + fmt(left) + ' из ' + fmt(total);
+      el.statusHint.textContent = 'Работает ' + timeText(spent) + ' · осталось примерно ' + timeText(left) + ' из ' + timeText(total);
     }
     paint();
     activeJob.timer = setInterval(paint, 1000);
@@ -1032,7 +1008,12 @@
     try {
       upload = await fileToWav(file);
     } catch (e) {
-      setStatus('Не получилось прочитать этот файл. Попробуй MP3, M4A, WAV или OGG.', 0, true);
+      setStatus('Файл не читается. Попробуй другой файл или формат MP3, WAV, M4A, OGG, FLAC.', 0, true);
+      return;
+    }
+    if (upload.blob.size > HS.max_upload) {
+      setStatus('Запись очень длинная: ' + sizeText(Math.round(upload.duration)) + ' звука, ' +
+        sizeText(upload.blob.size) + '. Раздели её на части поменьше.', 0, true);
       return;
     }
     setStatus('Отправляю файл в нейросеть…', 0.06);
@@ -1048,17 +1029,20 @@
         body: upload.blob
       });
     } catch (e) {
-      setStatus('Локальный сервер не отвечает. Запусти «Запустить.bat».', 0, true);
+      setStatus('Локальный сервер не отвечает. Запусти «Сплит.exe» ещё раз.', 0, true);
       return;
     }
     if (!res.ok) {
-      setStatus('Сервер не принял файл (код ' + res.status + ').', 0, true);
+      var bad = {};
+      try { bad = await res.json(); } catch (e) {}
+      setStatus(bad.error || 'Сервер не принял файл. Попробуй другой файл.', 0, true);
       return;
     }
     var info = await res.json();
     var id = info.id;
     startEtaTimer(id, upload.duration, Date.now());
 
+    var names = [];
     while (true) {
       await sleep(600);
       if (activeJob && activeJob.cancelled) return;
@@ -1068,43 +1052,46 @@
       } catch (e) {
         stopEtaTimer();
         el.cancelJob.hidden = true;
-        setStatus('Связь с локальным сервером потеряна.', 0, true);
+        setStatus('Связь с локальным сервером потеряна. Запусти «Сплит.exe» ещё раз.', 0, true);
         return;
       }
       if (st.state === 'error') {
         stopEtaTimer();
         el.cancelJob.hidden = true;
-        setStatus(st.message || 'Ошибка нейросети.', 0, true);
+        setStatus(st.message || 'Нейросеть не смогла разделить файл.', 0, true);
         return;
       }
-      if (st.state === 'done') break;
-      setStatus(st.message || 'Нейросеть отделяет вокал…', 0.08 + (st.progress || 0) * 0.85);
+      if (st.state === 'done') { names = st.stems && st.stems.length ? st.stems : HS.stems; break; }
+      setStatus(st.message || 'Нейросеть отделяет дорожки…', 0.08 + (st.progress || 0) * 0.85);
     }
     stopEtaTimer();
     el.cancelJob.hidden = true;
 
-    setStatus('Загружаю дорожки…', 0.95);
-    var vocBytes = await (await fetch('/api/stem?id=' + id + '&part=vocals')).arrayBuffer();
-    var instBytes = await (await fetch('/api/stem?id=' + id + '&part=other')).arrayBuffer();
     var ctx = audioCtx();
-    var vb, ib;
-    try {
-      vb = await ctx.decodeAudioData(vocBytes.slice(0));
-      ib = await ctx.decodeAudioData(instBytes.slice(0));
-    } catch (e) {
-      setStatus('Не получилось прочитать дорожки от сервера.', 0, true);
-      return;
+    var buffers = {};
+    var total = names.length;
+    for (var i = 0; i < total; i++) {
+      var name = names[i];
+      var info2 = STEM_INFO[name] || { title: name };
+      setStatus('Загружаю дорожку: ' + info2.title, 0.95 + 0.04 * (i / total));
+      var bytes;
+      try {
+        var r = await fetch('/api/stem?id=' + id + '&part=' + encodeURIComponent(name));
+        if (!r.ok) throw new Error('stem ' + name);
+        bytes = await r.arrayBuffer();
+      } catch (e) {
+        setStatus('Не получилось загрузить дорожку «' + info2.title + '». Попробуй ещё раз.', 0, true);
+        return;
+      }
+      try {
+        buffers[name] = await ctx.decodeAudioData(bytes);
+      } catch (e) {
+        setStatus('Дорожка «' + info2.title + '» не читается. Попробуй другой файл.', 0, true);
+        return;
+      }
     }
     S.jobId = id;
-    showStems(vb, ib, {
-      engine: 'нейросеть Demucs',
-      mono: false,
-      jobId: id,
-      files: {
-        vocal: new Blob([vocBytes], { type: 'audio/wav' }),
-        inst: new Blob([instBytes], { type: 'audio/wav' })
-      }
-    });
+    showStems(buffers, { engine: 'нейросеть Demucs', mono: false, jobId: id, files: null });
   }
 
   async function runLocal(file) {
@@ -1115,7 +1102,7 @@
       var data = await file.arrayBuffer();
       audio = await ctx.decodeAudioData(data);
     } catch (err) {
-      setStatus('Не получилось прочитать файл. Попробуй MP3, WAV, M4A или OGG.', 0, true);
+      setStatus('Файл не читается. Попробуй другой файл или формат MP3, WAV, M4A, OGG.', 0, true);
       return;
     }
 
@@ -1140,52 +1127,137 @@
     }
 
     var sr = audio.sampleRate;
-    var vb = ctx.createBuffer(2, res.vocalsLeft.length, sr);
-    vb.getChannelData(0).set(res.vocalsLeft);
-    vb.getChannelData(1).set(res.vocalsRight);
-    var ib = ctx.createBuffer(2, res.instrumentalLeft.length, sr);
-    ib.getChannelData(0).set(res.instrumentalLeft);
-    ib.getChannelData(1).set(res.instrumentalRight);
+    function makeBuffer(l, r) {
+      var b = ctx.createBuffer(2, l.length, sr);
+      b.getChannelData(0).set(l);
+      b.getChannelData(1).set(r);
+      return b;
+    }
+    var buffers = {
+      vocals: makeBuffer(res.vocalsLeft, res.vocalsRight),
+      other: makeBuffer(res.instrumentalLeft, res.instrumentalRight)
+    };
 
-    showStems(vb, ib, {
+    showStems(buffers, {
       engine: 'быстрый режим (без нейросети)',
       mono: res.isMono,
       files: null
     });
   }
 
-  function showStems(vb, ib, info) {
+  /* ---------- stem cards ---------- */
+  function buildCards(names) {
+    el.stems.innerHTML = '';
+    el.laneTags.innerHTML = '';
+    names.forEach(function (name) {
+      var info = STEM_INFO[name] || { title: name, sub: '', c1: '#cccccc', c2: '#777777', icon: ICON_NOTE };
+      var art = document.createElement('article');
+      art.className = 'card stem';
+      art.style.setProperty('--c1', info.c1);
+      art.style.setProperty('--c2', info.c2);
+      var fxHtml = FX_LIST.map(function (pair) {
+        return '<label><input type="checkbox" data-fx="' + pair[0] + '" /> ' + pair[1] + '</label>';
+      }).join('');
+      art.innerHTML =
+        '<div class="stem-head">' +
+          '<span class="pill">' + info.icon + '</span>' +
+          '<div><h3>' + info.title + '</h3><p class="sub">' + info.sub + '</p></div>' +
+        '</div>' +
+        '<div class="vol"><span>Громкость</span><span class="vol-line">' +
+          '<input type="range" min="0" max="150" value="' + Math.round((S.vol[name] || 1) * 100) + '" style="--fill:' + info.c1 + '" />' +
+          '<b>' + Math.round((S.vol[name] || 1) * 100) + '%</b></span></div>' +
+        '<div class="fx"><div class="fx-title">Эффекты</div><div class="fx-list">' + fxHtml + '</div></div>' +
+        '<div class="stem-actions">' +
+          '<button class="btn-soft mute" type="button" aria-pressed="false">Выключить</button>' +
+          '<button class="btn-soft accent dl" type="button">' + formatLabel() + '</button>' +
+        '</div>';
+
+      var slider = art.querySelector('input[type="range"]');
+      var valueLabel = art.querySelector('b');
+      fillSlider(slider);
+      slider.addEventListener('input', function () {
+        valueLabel.textContent = slider.value + '%';
+        fillSlider(slider);
+        S.vol[name] = Number(slider.value) / 100;
+        applyGains();
+      });
+
+      var muteBtn = art.querySelector('button.mute');
+      muteBtn.addEventListener('click', function () {
+        S.muted[name] = !S.muted[name];
+        muteBtn.setAttribute('aria-pressed', S.muted[name] ? 'true' : 'false');
+        muteBtn.textContent = S.muted[name] ? 'Включить' : 'Выключить';
+        applyGains();
+      });
+
+      art.querySelector('button.dl').addEventListener('click', function () { downloadStem(name); });
+
+      Array.prototype.slice.call(art.querySelectorAll('.fx-list input')).forEach(function (cb) {
+        cb.addEventListener('change', function () {
+          var fxKey = cb.getAttribute('data-fx');
+          S.fx[name][fxKey] = cb.checked;
+          if (playing) {
+            var t = offset;
+            pausePlayback();
+            startPlayback(t);
+          }
+        });
+      });
+
+      el.stems.appendChild(art);
+
+      var tag = document.createElement('span');
+      tag.className = 'lane-tag';
+      tag.innerHTML = '<i style="background:' + info.c1 + ';box-shadow:0 0 10px ' + info.c1 + '99"></i>' + info.title;
+      el.laneTags.appendChild(tag);
+    });
+  }
+
+  function resetStemState(names) {
+    S.stems = names.slice();
+    S.buffers = {};
+    S.gains = {};
+    S.files = {};
+    S.fx = {};
+    S.muted = {};
+    names.forEach(function (n) {
+      S.fx[n] = { reverb: false, echo: false, bass: false, treble: false, speed: false };
+      S.muted[n] = false;
+      if (typeof S.vol[n] !== 'number') S.vol[n] = 1;
+    });
+  }
+
+  function showStems(buffers, info) {
+    var names = Object.keys(buffers).filter(function (n) { return !!n; });
+    names.sort(function (a, b) { return HS.stems.indexOf(a) - HS.stems.indexOf(b); });
+    if (!names.length) { setStatus('Дорожки не получились. Попробуй другой файл.', 0, true); return; }
     var ctx = audioCtx();
     if (master) { try { master.disconnect(); } catch (e) {} }
     master = ctx.createGain();
     master.gain.value = 0.95;
     master.connect(ctx.destination);
-    gainVocal = ctx.createGain();
-    gainInst = ctx.createGain();
-    gainVocal.connect(master);
-    gainInst.connect(master);
-    applyGains();
 
-    S.buffers = { vocal: vb, inst: ib };
-    S.files = info.files || null;
+    resetStemState(names);
+    names.forEach(function (n) { S.buffers[n] = buffers[n]; });
+    S.files = info.files || {};
     S.jobId = info.jobId || null;
-    S.isMono = !!info.mono;
-    S.fx = { vocal: { reverb: false, echo: false, bass: false, treble: false, speed: false },
-             inst: { reverb: false, echo: false, bass: false, treble: false, speed: false } };
-    document.querySelectorAll('.fx-list input').forEach(function (cb) { cb.checked = false; });
-    el.fmtWrap.hidden = !S.jobId;
-    refreshDownloadLabels();
-    S.sampleRate = vb.sampleRate;
-    duration = vb.duration;
+    S.sampleRate = buffers[names[0]].sampleRate;
+    duration = buffers[names[0]].duration;
     offset = 0;
 
+    buildCards(names);
+    applyGains();
+
+    el.fmtWrap.hidden = !S.jobId;
+    refreshDownloadLabels();
     el.studio.classList.remove('hidden');
     el.drop.classList.add('hidden');
-    el.time.textContent = '0:00 / ' + fmt(duration);
+    el.time.textContent = '0:00 / ' + timeText(duration);
     el.meta.textContent = info.engine + (info.mono ? ' · вокал почти не отделим' : '');
     setStatus('Готово', 1);
     setTimeout(function () { if (el.statusPct.textContent === '100%') el.status.hidden = true; }, 900);
 
+    S.peaksW = 0;
     computePeaks();
     drawWave();
     el.playhead.style.opacity = '0';
@@ -1194,9 +1266,10 @@
 
   /* ---------- playback ---------- */
   function applyGains() {
-    if (!gainVocal || !gainInst) return;
-    gainVocal.gain.value = muted.vocal ? 0 : el.volVocal.value / 100;
-    gainInst.gain.value = muted.inst ? 0 : el.volInst.value / 100;
+    S.stems.forEach(function (name) {
+      if (!S.gains[name]) return;
+      S.gains[name].gain.value = S.muted[name] ? 0 : (typeof S.vol[name] === 'number' ? S.vol[name] : 1);
+    });
   }
 
   var impulseBuffer = null;
@@ -1239,10 +1312,10 @@
     var finalOut = ctx.createGain();
     if (fx.reverb) {
       var conv = ctx.createConvolver(); conv.buffer = getImpulse(ctx);
-      var wet = ctx.createGain(); wet.gain.value = 0.35;
-      var dry = ctx.createGain(); dry.gain.value = 1;
-      echoOut.connect(conv); conv.connect(wet); wet.connect(finalOut);
-      echoOut.connect(dry); dry.connect(finalOut);
+      var wetR = ctx.createGain(); wetR.gain.value = 0.35;
+      var dryR = ctx.createGain(); dryR.gain.value = 1;
+      echoOut.connect(conv); conv.connect(wetR); wetR.connect(finalOut);
+      echoOut.connect(dryR); dryR.connect(finalOut);
     } else {
       echoOut.connect(finalOut);
     }
@@ -1256,18 +1329,24 @@
   }
 
   function startPlayback(at) {
-    if (!S.buffers) return;
+    if (!S.buffers || !S.stems.length) return;
     stopSources();
     var ctx = audioCtx();
     if (ctx.state === 'suspended') ctx.resume();
     if (at >= duration - 0.05) at = 0;
     var when = ctx.currentTime + 0.06;
-    var chainV = buildChain(ctx, S.fx.vocal, gainVocal);
-    var chainI = buildChain(ctx, S.fx.inst, gainInst);
-    var s1 = ctx.createBufferSource(); s1.buffer = S.buffers.vocal; s1.playbackRate.value = chainV.speed; s1.connect(chainV.input);
-    var s2 = ctx.createBufferSource(); s2.buffer = S.buffers.inst; s2.playbackRate.value = chainI.speed; s2.connect(chainI.input);
-    s1.start(when, at); s2.start(when, at);
-    srcs = [s1, s2];
+    var list = [];
+    S.stems.forEach(function (name) {
+      var gain = S.gains[name];
+      var chain = buildChain(ctx, S.fx[name] || {}, gain);
+      var src = ctx.createBufferSource();
+      src.buffer = S.buffers[name];
+      src.playbackRate.value = chain.speed;
+      src.connect(chain.input);
+      src.start(when, at);
+      list.push(src);
+    });
+    srcs = list;
     startAt = when - at;
     playing = true;
     el.play.innerHTML = PAUSE_SVG;
@@ -1295,7 +1374,7 @@
 
   function updateTime(t) {
     t = Math.max(0, Math.min(duration, t));
-    el.time.textContent = fmt(t) + ' / ' + fmt(duration);
+    el.time.textContent = timeText(t) + ' / ' + timeText(duration);
     var box = el.wave.parentElement.getBoundingClientRect();
     var x = duration > 0 ? (t / duration) * box.width : 0;
     el.playhead.style.transform = 'translateX(' + Math.max(0, x).toFixed(1) + 'px)';
@@ -1327,41 +1406,6 @@
     if (playing) startPlayback(at); else { offset = at; updateTime(at); el.playhead.style.opacity = at > 0 ? '1' : '0'; }
   });
 
-  /* ---------- stem controls ---------- */
-  [el.volVocal, el.volInst].forEach(function (inp) {
-    inp.addEventListener('input', function () {
-      el.volVocalVal.textContent = el.volVocal.value + '%';
-      el.volInstVal.textContent = el.volInst.value + '%';
-      fillSlider(el.volVocal);
-      fillSlider(el.volInst);
-      applyGains();
-    });
-  });
-
-  function bindMute(btn, key) {
-    btn.addEventListener('click', function () {
-      muted[key] = !muted[key];
-      btn.setAttribute('aria-pressed', muted[key] ? 'true' : 'false');
-      btn.textContent = muted[key] ? 'Включить' : 'Выключить';
-      applyGains();
-    });
-  }
-  bindMute(el.muteVocal, 'vocal');
-  bindMute(el.muteInst, 'inst');
-
-  document.querySelectorAll('.fx-list input').forEach(function (cb) {
-    cb.addEventListener('change', function () {
-      var part = cb.getAttribute('data-part');
-      var fx = cb.getAttribute('data-fx');
-      S.fx[part][fx] = cb.checked;
-      if (playing) {
-        var t = offset;
-        pausePlayback();
-        startPlayback(t);
-      }
-    });
-  });
-
   el.cancelJob.addEventListener('click', function () {
     if (activeJob) {
       var id = activeJob.id;
@@ -1391,27 +1435,29 @@
   function computePeaks() {
     var w = Math.max(1, Math.round(el.wave.getBoundingClientRect().width));
     S.peaksW = w;
-    var voc = S.buffers.vocal.getChannelData(0);
-    var l = S.buffers.inst.getChannelData(0), r = S.buffers.inst.getChannelData(1);
-    var mix = new Float32Array(l.length);
-    for (var i = 0; i < l.length; i++) mix[i] = (Math.abs(l[i]) + Math.abs(r[i])) * 0.5;
-    var pv = envelopeOf(voc, w);
-    var pi = envelopeOf(mix, w);
-    // one shared scale, so the two lanes show their real loudness ratio
-    var top = 0, j;
-    for (j = 0; j < w; j++) {
-      if (pv[j] > top) top = pv[j];
-      if (pi[j] > top) top = pi[j];
-    }
-    if (top > 0) {
-      var k = 1.25 / top;
-      for (j = 0; j < w; j++) {
-        pv[j] = Math.min(1, pv[j] * k);
-        pi[j] = Math.min(1, pi[j] * k);
+    S.peaks = {};
+    var top = 0;
+    S.stems.forEach(function (name) {
+      var buf = S.buffers[name];
+      var chans = [];
+      for (var c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+      var mono = new Float32Array(buf.length);
+      for (var i = 0; i < buf.length; i++) {
+        var v = 0;
+        for (var k = 0; k < chans.length; k++) v += Math.abs(chans[k][i]);
+        mono[i] = v / chans.length;
       }
+      var peaks = envelopeOf(mono, w);
+      for (var j = 0; j < w; j++) if (peaks[j] > top) top = peaks[j];
+      S.peaks[name] = peaks;
+    });
+    if (top > 0) {
+      var scale = 1.25 / top;
+      S.stems.forEach(function (name) {
+        var p = S.peaks[name];
+        for (var j = 0; j < w; j++) p[j] = Math.min(1, p[j] * scale);
+      });
     }
-    S.peaksV = pv;
-    S.peaksI = pi;
   }
 
   function envelopeOf(data, width) {
@@ -1434,7 +1480,7 @@
   }
 
   function drawWave() {
-    if (!S.peaksV) return;
+    if (!S.stems.length) return;
     var cv = el.wave;
     var rect = cv.getBoundingClientRect();
     var w = Math.max(1, Math.round(rect.width));
@@ -1446,14 +1492,19 @@
     var g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    var laneH = h / 2;
-    drawLane(g, S.peaksV, 0, laneH, w, '#ffffff', '#a8a8a8');
-    drawLane(g, S.peaksI, laneH, laneH, w, '#dcdcdc', '#7d7d7d');
-    g.strokeStyle = 'rgba(255,255,255,.07)';
-    g.beginPath();
-    g.moveTo(0, Math.round(laneH) + 0.5);
-    g.lineTo(w, Math.round(laneH) + 0.5);
-    g.stroke();
+    var n = S.stems.length;
+    var laneH = h / n;
+    S.stems.forEach(function (name, idx) {
+      var info = STEM_INFO[name] || { c1: '#cccccc', c2: '#777777' };
+      drawLane(g, S.peaks[name] || new Float32Array(w), idx * laneH, laneH, w, info.c1, info.c2);
+      if (idx > 0) {
+        g.strokeStyle = 'rgba(255,255,255,.07)';
+        g.beginPath();
+        g.moveTo(0, Math.round(idx * laneH) + 0.5);
+        g.lineTo(w, Math.round(idx * laneH) + 0.5);
+        g.stroke();
+      }
+    });
   }
 
   function drawLane(g, peaks, top, height, width, c1, c2) {
@@ -1474,7 +1525,7 @@
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
-      if (!S.buffers) return;
+      if (!S.stems.length) return;
       S.peaksW = 0;
       drawWave();
       if (playing) updateTime(audioCtx().currentTime - startAt);
@@ -1517,23 +1568,15 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
 
-  el.dlVocal.addEventListener('click', function () {
-    if (!S.buffers) return;
-    if (S.jobId) { serverDownload('vocals'); return; }
-    if (S.files && S.files.vocal) { download(S.files.vocal, S.baseName + ' — вокал.wav'); return; }
-    var l = S.buffers.vocal.getChannelData(0);
-    var r = S.buffers.vocal.getChannelData(1);
-    download(encodeWav([l, r], S.sampleRate), S.baseName + ' — вокал.wav');
-  });
-
-  el.dlInst.addEventListener('click', function () {
-    if (!S.buffers) return;
-    if (S.jobId) { serverDownload('other'); return; }
-    if (S.files && S.files.inst) { download(S.files.inst, S.baseName + ' — мелодия.wav'); return; }
-    var l = S.buffers.inst.getChannelData(0);
-    var r = S.buffers.inst.getChannelData(1);
-    download(encodeWav([l, r], S.sampleRate), S.baseName + ' — мелодия.wav');
-  });
+  function downloadStem(name) {
+    if (!S.buffers || !S.buffers[name]) return;
+    var info = STEM_INFO[name] || { title: name };
+    var slug = String(info.title).toLowerCase();
+    if (S.jobId) { serverDownload(name); return; }
+    var l = S.buffers[name].getChannelData(0);
+    var r = S.buffers[name].numberOfChannels > 1 ? S.buffers[name].getChannelData(1) : l;
+    download(encodeWav([l, r], S.sampleRate), S.baseName + ' — ' + slug + '.wav');
+  }
 })();
 </script>
 </body>

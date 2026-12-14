@@ -48,13 +48,51 @@ AUDIO_FORMATS = {
     "wav24": ("wav", "audio/wav", ["-c:a", "pcm_s24le"]),
     "mp4": ("mp4", "audio/mp4", ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]),
     "mp3": ("mp3", "audio/mpeg", ["-c:a", "libmp3lame", "-b:a", "192k"]),
+    "flac": ("flac", "audio/flac", ["-c:a", "flac", "-compression_level", "5"]),
+    "ogg": ("ogg", "audio/ogg", ["-c:a", "libvorbis", "-q:a", "6"]),
 }
+
+
+# the four stems Demucs can make, in the order the site shows them
+STEMS = ["vocals", "drums", "bass", "other"]
+STEM_TITLES = {
+    "vocals": "вокал",
+    "drums": "барабаны",
+    "bass": "бас",
+    "other": "остальное",
+}
+
+
+def friendly_error(text):
+    """Turn a technical error into one short sentence in Russian."""
+    low = (text or "").lower()
+    if "out of memory" in low or "cuda oom" in low:
+        return "Не хватило памяти видеокарты. Закрой другие программы и попробуй снова."
+    if "no space" in low or "errno 28" in low or "disk full" in low:
+        return "На диске мало места. Освободи место и попробуй снова."
+    if "cuda" in low and ("not available" in low or "no kernel image" in low or "driver" in low):
+        return "Видеокарта недоступна. Обнови драйвер NVIDIA и попробуй снова."
+    if "permission" in low:
+        return "Нет доступа к файлу. Закрой программу, которая его использует."
+    if "urlopen" in low or "connection" in low or "timed out" in low or "ssl" in low:
+        return "Нет связи с интернетом. Проверь соединение и попробуй снова."
+    if "invalid data" in low or "decode" in low or "ffmpeg" in low or "unknown format" in low:
+        return "Файл не читается. Попробуй другой файл или формат MP3, WAV, M4A, OGG, FLAC."
+    return ""
+
+
+def error_text(prefix, detail):
+    """Short Russian reason, with the raw text only when it says nothing."""
+    nice = friendly_error(detail)
+    if nice:
+        return nice
+    return prefix + (detail or "неизвестная ошибка")[:200]
 
 
 def available_formats():
     if not FFMPEG:
         return ["wav16"]
-    return ["wav16", "wav24", "mp4", "mp3"]
+    return ["wav16", "wav24", "mp4", "mp3", "flac", "ogg"]
 
 
 ALLOWED_FX = {"reverb", "echo", "bass", "treble", "speed"}
@@ -83,7 +121,9 @@ def get_converted(job, part, fmt, fx=""):
     cache = job.setdefault("converted", {})
     if key in cache and os.path.isfile(cache[key]):
         return cache[key]
-    src = job["vocals" if part == "vocals" else "other"]
+    src = (job.get("stems") or {}).get(part)
+    if not src:
+        raise RuntimeError("нет такой дорожки")
     ext, _ctype, args = AUDIO_FORMATS[fmt]
     filters = fx_filters(fx.split(",") if fx else [])
     if fmt == "wav16" and not filters:
@@ -117,10 +157,10 @@ if "--port" in sys.argv:
         PORT = int(sys.argv[sys.argv.index("--port") + 1])
     except (IndexError, ValueError):
         pass
-MAX_UPLOAD = 120 * 1024 * 1024  # 120 MB
+MAX_UPLOAD = 1600 * 1024 * 1024  # 1,6 GB: about 40 minutes of WAV
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.3.4"
+VERSION = "1.4.0"
 UPDATE_OWNER = "piptiktrofim5-dot"
 UPDATE_REPO = "split-app"
 UPDATE_LOCK = threading.Lock()
@@ -180,15 +220,14 @@ atexit.register(cleanup)
 
 
 def find_stems(out_dir):
-    """Return (vocals, no_vocals) paths written by demucs."""
+    """Return {stem name: wav path} for the stems demucs wrote."""
     found = {}
     for base, _dirs, files in os.walk(out_dir):
         for f in files:
-            if f == "vocals.wav":
-                found["vocals"] = os.path.join(base, f)
-            elif f == "no_vocals.wav":
-                found["other"] = os.path.join(base, f)
-    return found.get("vocals"), found.get("other")
+            name = os.path.splitext(f)[0]
+            if f.lower().endswith(".wav") and name in STEMS and name not in found:
+                found[name] = os.path.join(base, f)
+    return found
 
 
 PCT = re.compile(r"(\d{1,3})%")
@@ -205,7 +244,7 @@ def worker():
         except Exception as exc:  # keep the worker alive
             with JOBS_LOCK:
                 job["state"] = "error"
-                job["message"] = "Сбой нейросети: %s" % exc
+                job["message"] = error_text("Сбой нейросети: ", str(exc))
         finally:
             JOB_QUEUE.task_done()
 
@@ -224,7 +263,6 @@ def run_demucs(job_id):
     label = "точная модель" if model == "htdemucs_ft" else "быстрая модель"
 
     demucs_args = [
-        "--two-stems=vocals",
         "-n", model,
         "-j", "1",
         "-d", "cuda" if TORCH_CUDA else "cpu",
@@ -279,7 +317,7 @@ def run_demucs(job_id):
                 overall = (bar_index + pct / 100.0) / total_models
                 with JOBS_LOCK:
                     job["progress"] = max(job.get("progress", 0), min(0.96, overall))
-                    job["message"] = "Отделяю вокал: " + label
+                    job["message"] = "Отделяю дорожки: " + label
         if job.get("cancel"):
             break
     proc.wait()
@@ -296,22 +334,23 @@ def run_demucs(job_id):
 
     if proc.returncode != 0:
         lines = [ln for ln in tail if ln and "%|" not in ln]
-        detail = " / ".join(lines[-3:])[-300:] if lines else "ошибка %d" % proc.returncode
+        detail = " / ".join(lines[-3:])[-400:] if lines else "ошибка %d" % proc.returncode
         with JOBS_LOCK:
             job["state"] = "error"
-            job["message"] = "Нейросеть: " + detail
+            job["message"] = error_text("Ошибка нейросети: ", detail)
         return
 
-    vocals, other = find_stems(out_dir)
-    if not vocals or not other:
+    stems = find_stems(out_dir)
+    if "vocals" not in stems:
         with JOBS_LOCK:
             job["state"] = "error"
-            job["message"] = "Нейросеть не вернула дорожки"
+            job["message"] = "Нейросеть не вернула дорожки. Попробуй другой файл."
         return
 
     with JOBS_LOCK:
-        job["vocals"] = vocals
-        job["other"] = other
+        job["stems"] = stems
+        job["vocals"] = stems.get("vocals")
+        job["other"] = stems.get("other") or stems.get("vocals")
         job["state"] = "done"
         job["progress"] = 1
         job["message"] = "Готово"
@@ -452,8 +491,8 @@ def _prepare_update(info):
             with open(patch_path, "rb") as f:
                 patch_data = f.read()
             new_data = bsdiff4.patch(old_data, patch_data)
-            if len(new_data) < 20 * 1024 * 1024:
-                raise RuntimeError("файл обновления слишком маленький")
+            if len(new_data) < 20 * 1024 * 1024 or new_data[:2] != b"MZ":
+                raise RuntimeError("файл обновления не подошёл")
             with open(new_exe, "wb") as out:
                 out.write(new_data)
         else:
@@ -530,8 +569,8 @@ def download_update():
                 with open(patch_path, "rb") as f:
                     patch_data = f.read()
                 new_data = bsdiff4.patch(old_data, patch_data)
-                if len(new_data) < 20 * 1024 * 1024:
-                    raise RuntimeError("файл обновления слишком маленький")
+                if len(new_data) < 20 * 1024 * 1024 or new_data[:2] != b"MZ":
+                    raise RuntimeError("файл обновления не подошёл")
                 with open(new_exe, "wb") as out:
                     out.write(new_data)
                 log_line("update patched: %d bytes" % len(new_data))
@@ -647,38 +686,46 @@ class Handler(BaseHTTPRequestHandler):
 
     def _file(self, path, ctype):
         try:
-            with open(path, "rb") as f:
-                data = f.read()
+            size = os.path.getsize(path)
+            f = open(path, "rb")
         except OSError:
             self._json({"error": "not found"}, 404)
             return
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(data)
+        with f:
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(size))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                shutil.copyfileobj(f, self.wfile, 1 << 18)
+            except OSError:
+                pass
 
     def _send_file(self, path, ctype, filename):
         try:
-            with open(path, "rb") as f:
-                data = f.read()
+            size = os.path.getsize(path)
+            f = open(path, "rb")
         except OSError:
             self._json({"error": "not found"}, 404)
             return
         ext = os.path.splitext(filename)[1] or ".wav"
         fallback = "track" + ext
         quoted = urllib.parse.quote(filename)
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header(
-            "Content-Disposition",
-            "attachment; filename=\"%s\"; filename*=UTF-8''%s" % (fallback, quoted),
-        )
-        self.end_headers()
-        self.wfile.write(data)
+        with f:
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(size))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header(
+                "Content-Disposition",
+                "attachment; filename=\"%s\"; filename*=UTF-8''%s" % (fallback, quoted),
+            )
+            self.end_headers()
+            try:
+                shutil.copyfileobj(f, self.wfile, 1 << 18)
+            except OSError:
+                pass
 
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -701,6 +748,8 @@ class Handler(BaseHTTPRequestHandler):
                 "version": VERSION,
                 "frozen": FROZEN,
                 "formats": available_formats(),
+                "stems": STEMS,
+                "max_upload": MAX_UPLOAD,
             })
             return
 
@@ -745,6 +794,7 @@ class Handler(BaseHTTPRequestHandler):
                 "message": job.get("message", ""),
                 "elapsed": job.get("elapsed"),
                 "model": job.get("model"),
+                "stems": sorted((job.get("stems") or {}).keys(), key=STEMS.index),
             })
             return
 
@@ -772,12 +822,15 @@ class Handler(BaseHTTPRequestHandler):
             if fmt not in AUDIO_FORMATS or (fmt != "wav16" and not FFMPEG):
                 self._json({"error": "bad format"}, 400)
                 return
+            if part not in (job.get("stems") or {}):
+                self._json({"error": "bad part"}, 404)
+                return
             try:
                 file_path = get_converted(job, part, fmt, fx)
             except Exception as exc:
                 self._json({"error": str(exc)}, 500)
                 return
-            label = "вокал" if part == "vocals" else "мелодия"
+            label = STEM_TITLES.get(part, part)
             base = os.path.splitext(job.get("name") or "song.wav")[0]
             filename = "%s — %s.%s" % (base, label, AUDIO_FORMATS[fmt][0])
             self._send_file(file_path, AUDIO_FORMATS[fmt][1], filename)
@@ -789,8 +842,11 @@ class Handler(BaseHTTPRequestHandler):
             if not job or job.get("state") != "done":
                 self._json({"error": "not ready"}, 404)
                 return
-            key = "vocals" if part == "vocals" else "other"
-            self._file(job[key], "audio/wav")
+            path_stem = (job.get("stems") or {}).get(part)
+            if not path_stem or not os.path.isfile(path_stem):
+                self._json({"error": "not found"}, 404)
+                return
+            self._file(path_stem, "audio/wav")
             return
 
         self._json({"error": "not found"}, 404)
@@ -822,8 +878,13 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
-        if length <= 0 or length > MAX_UPLOAD:
-            self._json({"error": "bad size"}, 413)
+        if length <= 0:
+            self._json({"error": "Файл пустой. Выбери другой файл."}, 400)
+            return
+        if length > MAX_UPLOAD:
+            self._json({
+                "error": "Файл больше 1,6 ГБ. Это очень долгая запись. Раздели её на части."
+            }, 413)
             return
 
         name = self.headers.get("X-Filename", "song")
