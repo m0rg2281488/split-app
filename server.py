@@ -120,7 +120,7 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 120 * 1024 * 1024  # 120 MB
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.3.3"
+VERSION = "1.3.4"
 UPDATE_OWNER = "piptiktrofim5-dot"
 UPDATE_REPO = "split-app"
 UPDATE_LOCK = threading.Lock()
