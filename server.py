@@ -154,7 +154,10 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 1600 * 1024 * 1024  # 1,6 GB: about 40 minutes of WAV
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.4.1"
+VERSION = "1.4.2"
+# set by the small Сплит.exe wrapper when it starts this cached copy:
+# the update must replace the wrapper, not this file
+LAUNCHER = os.environ.get("SPLIT_LAUNCHER", "")
 UPDATE_OWNER = "piptiktrofim5-dot"
 UPDATE_REPO = "split-app"
 UPDATE_LOCK = threading.Lock()
@@ -393,7 +396,7 @@ def check_update(force=False):
         latest_tuple = version_tuple(info["latest"])
         current_tuple = version_tuple(VERSION)
         if latest_tuple > current_tuple:
-            if HAS_BSDIFF and patch_asset and int(patch_asset.get("size") or 0) > 0:
+            if HAS_BSDIFF and patch_asset and not LAUNCHER and int(patch_asset.get("size") or 0) > 0:
                 info["mode"] = "patch"
                 info["patch_url"] = patch_asset.get("browser_download_url") or ""
                 info["patch_size"] = int(patch_asset.get("size") or 0)
@@ -480,7 +483,7 @@ def _prepare_update(info):
             with UPDATE_LOCK:
                 UPDATE["prepare_download"] = 1.0
                 UPDATE["prepare_message"] = "Применяю обновление…"
-            target = os.path.abspath(sys.executable)
+            target = LAUNCHER or os.path.abspath(sys.executable)
             with open(target, "rb") as f:
                 old_data = f.read()
             with open(patch_path, "rb") as f:
@@ -558,7 +561,7 @@ def download_update():
                 with UPDATE_LOCK:
                     UPDATE["download"] = 1.0
                     UPDATE["message"] = "Применяю обновление…"
-                target = os.path.abspath(sys.executable)
+                target = LAUNCHER or os.path.abspath(sys.executable)
                 with open(target, "rb") as f:
                     old_data = f.read()
                 with open(patch_path, "rb") as f:
@@ -600,7 +603,7 @@ def download_update():
 
 def start_updater(new_exe):
     """Wait for this exe to exit, replace it, and start the new one."""
-    target = os.path.abspath(sys.executable)
+    target = LAUNCHER or os.path.abspath(sys.executable)
     script = os.path.join(os.path.dirname(new_exe), "update.ps1")
     body = """$ErrorActionPreference = 'Continue'
 $log = Join-Path $env:TEMP 'split.exe.log'
