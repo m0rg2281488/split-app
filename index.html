@@ -708,7 +708,7 @@
 
   var ac = null;
   var master = null;
-  var srcs = [], playing = false, startAt = 0, offset = 0, duration = 0, rafId = 0;
+  var srcs = [], chains = [], playing = false, startAt = 0, offset = 0, duration = 0, rafId = 0;
   var S = {
     stems: [], buffers: {}, gains: {}, files: {}, fx: {}, muted: {}, vol: {},
     peaks: {}, peaksW: 0, jobId: null, baseName: 'song', sampleRate: 0
@@ -1238,7 +1238,12 @@
     master.connect(ctx.destination);
 
     resetStemState(names);
-    names.forEach(function (n) { S.buffers[n] = buffers[n]; });
+    names.forEach(function (n) {
+      S.buffers[n] = buffers[n];
+      var g = ctx.createGain();
+      g.connect(master);
+      S.gains[n] = g;
+    });
     S.files = info.files || {};
     S.jobId = info.jobId || null;
     S.sampleRate = buffers[names[0]].sampleRate;
@@ -1289,20 +1294,23 @@
   function buildChain(ctx, fx, destination) {
     var input = ctx.createGain();
     var node = input;
+    var nodes = [input];
     if (fx.bass) {
       var bass = ctx.createBiquadFilter(); bass.type = 'lowshelf'; bass.frequency.value = 200; bass.gain.value = 8;
-      node.connect(bass); node = bass;
+      node.connect(bass); node = bass; nodes.push(bass);
     }
     if (fx.treble) {
       var treble = ctx.createBiquadFilter(); treble.type = 'highshelf'; treble.frequency.value = 4000; treble.gain.value = 6;
-      node.connect(treble); node = treble;
+      node.connect(treble); node = treble; nodes.push(treble);
     }
     var echoOut = ctx.createGain();
+    nodes.push(echoOut);
     if (fx.echo) {
       var delay = ctx.createDelay(1); delay.delayTime.value = 0.35;
       var feedback = ctx.createGain(); feedback.gain.value = 0.35;
       var wet = ctx.createGain(); wet.gain.value = 0.4;
       var dry = ctx.createGain(); dry.gain.value = 1;
+      nodes.push(delay, feedback, wet, dry);
       node.connect(delay); delay.connect(feedback); feedback.connect(delay);
       delay.connect(wet); wet.connect(echoOut);
       node.connect(dry); dry.connect(echoOut);
@@ -1310,22 +1318,28 @@
       node.connect(echoOut);
     }
     var finalOut = ctx.createGain();
+    nodes.push(finalOut);
     if (fx.reverb) {
       var conv = ctx.createConvolver(); conv.buffer = getImpulse(ctx);
       var wetR = ctx.createGain(); wetR.gain.value = 0.35;
       var dryR = ctx.createGain(); dryR.gain.value = 1;
+      nodes.push(conv, wetR, dryR);
       echoOut.connect(conv); conv.connect(wetR); wetR.connect(finalOut);
       echoOut.connect(dryR); dryR.connect(finalOut);
     } else {
       echoOut.connect(finalOut);
     }
     finalOut.connect(destination);
-    return { input: input, speed: fx.speed ? 1.25 : 1 };
+    return { input: input, speed: fx.speed ? 1.25 : 1, nodes: nodes };
   }
 
   function stopSources() {
     srcs.forEach(function (s) { try { s.stop(); } catch (e) {} try { s.disconnect(); } catch (e) {} });
     srcs = [];
+    chains.forEach(function (nodes) {
+      nodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} });
+    });
+    chains = [];
   }
 
   function startPlayback(at) {
@@ -1336,9 +1350,12 @@
     if (at >= duration - 0.05) at = 0;
     var when = ctx.currentTime + 0.06;
     var list = [];
+    var usedChains = [];
     S.stems.forEach(function (name) {
       var gain = S.gains[name];
+      if (!gain) return;
       var chain = buildChain(ctx, S.fx[name] || {}, gain);
+      usedChains.push(chain.nodes);
       var src = ctx.createBufferSource();
       src.buffer = S.buffers[name];
       src.playbackRate.value = chain.speed;
@@ -1347,6 +1364,7 @@
       list.push(src);
     });
     srcs = list;
+    chains = usedChains;
     startAt = when - at;
     playing = true;
     el.play.innerHTML = PAUSE_SVG;

@@ -28,12 +28,6 @@ try:
 except Exception:
     FFMPEG = None
 
-try:
-    import torch
-    TORCH_CUDA = bool(torch.cuda.is_available())
-except Exception:
-    torch = None
-    TORCH_CUDA = False
 
 try:
     import bsdiff4
@@ -160,7 +154,7 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 1600 * 1024 * 1024  # 1,6 GB: about 40 minutes of WAV
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 UPDATE_OWNER = "piptiktrofim5-dot"
 UPDATE_REPO = "split-app"
 UPDATE_LOCK = threading.Lock()
@@ -262,10 +256,11 @@ def run_demucs(job_id):
     model = job.get("model") or "htdemucs"
     label = "точная модель" if model == "htdemucs_ft" else "быстрая модель"
 
+    # no -d: Demucs itself picks the video card (cuda) when it is there,
+    # otherwise the processor. The server never loads torch, so it starts fast.
     demucs_args = [
         "-n", model,
         "-j", "1",
-        "-d", "cuda" if TORCH_CUDA else "cpu",
         "-o", out_dir,
         src,
     ]
