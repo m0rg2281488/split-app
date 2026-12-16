@@ -91,6 +91,18 @@
     border-radius: 18px; background: rgba(255,255,255,.045); border: 1px solid var(--line);
   }
   .quality.hidden { display: none; }
+  .trim {
+    margin: 14px auto 0; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    justify-content: center; padding: 8px 14px; border-radius: 16px;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line); font-size: 13px; color: var(--muted);
+  }
+  .trim.hidden { display: none; }
+  .trim-in {
+    width: 72px; padding: 6px 10px; border-radius: 10px; font: inherit; text-align: center;
+    color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+  }
+  .trim-in:focus { outline: none; border-color: rgba(255,255,255,.6); }
+  .trim-in::placeholder { color: rgba(255,255,255,.35); }
   .q {
     appearance: none; -webkit-appearance: none; border: 0; cursor: pointer; font: inherit;
     font-size: 13.5px; color: var(--muted); background: transparent;
@@ -234,6 +246,9 @@
   .play svg { width: 24px; height: 24px; }
   .time { font-variant-numeric: tabular-nums; font-size: 14.5px; color: #e6e9fb; letter-spacing: .01em; }
   .transport .spacer { flex: 1 1 auto; }
+  .btn-soft:disabled { opacity: .45; cursor: default; }
+  .mix-info { margin: 0 4px 10px; font-size: 12.5px; color: var(--muted); }
+  .mix-info.bad { color: #ffffff; }
 
   .btn-soft {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -377,8 +392,17 @@
     <p class="lead">Загрузи песню — нейросеть разделит её на вокал, барабаны, бас и остальное. Слушай каждую дорожку отдельно и скачивай любую.</p>
 
     <div id="quality" class="quality hidden" role="group" aria-label="Качество разделения">
+      <button id="qMax" class="q" type="button" aria-pressed="false">Максимум<small>лучшее качество · долго</small></button>
       <button id="qBest" class="q" type="button" aria-pressed="true">Точно<small>точная модель · дольше</small></button>
       <button id="qFast" class="q" type="button" aria-pressed="false">Быстро<small>обычная модель</small></button>
+    </div>
+
+    <div id="trim" class="trim hidden" role="group" aria-label="Обрезка по времени">
+      <span>Обрезать кусок</span>
+      <input id="trimFrom" class="trim-in" type="text" inputmode="numeric" placeholder="0:00" aria-label="С какого места" />
+      <span>—</span>
+      <input id="trimTo" class="trim-in" type="text" inputmode="numeric" placeholder="конец" aria-label="По какое место" />
+      <span>пусто — вся песня</span>
     </div>
 
     <label id="dropzone" class="dropzone" for="file">
@@ -406,7 +430,7 @@
         <button id="cancelJob" class="btn-soft sm" type="button" hidden>Отменить</button>
       </div>
       <div class="bar"><i id="statusBar"></i></div>
-      <div id="statusHint" class="hint">Быстрая модель: около минуты на минуту песни. Точная — примерно в 2,5 раза дольше.</div>
+      <div id="statusHint" class="hint">Быстрая модель: около минуты на минуту песни. Точная — примерно в 2,5 раза дольше, максимум — ещё примерно в 3 раза дольше точной.</div>
     </div>
   </section>
 
@@ -436,8 +460,10 @@
         <button id="play" class="play" type="button" aria-label="Играть"></button>
         <span id="time" class="time">0:00 / 0:00</span>
         <span class="spacer"></span>
+        <button id="mixDl" class="btn-soft accent" type="button">Скачать результат</button>
         <button id="again" class="btn-soft" type="button">Другая песня</button>
       </div>
+      <div id="mixInfo" class="mix-info"></div>
     </div>
 
     <div id="stems" class="stems"></div>
@@ -472,6 +498,10 @@
     <span class="upd-ver" id="updVer"></span>
     <button class="upd-btn" id="updBtn" type="button">Проверить обновление</button>
     <span class="upd-note" id="updNote"></span>
+  </div>
+  <div class="upd hidden" id="cacheBox">
+    <button class="upd-btn" id="cleanBtn" type="button">Очистить кэш</button>
+    <span class="upd-note" id="cleanNote"></span>
   </div>
 </footer>
 
@@ -667,11 +697,14 @@
     engineBadge: $('engineBadge'), engineText: $('engineText'),
     statusHint: $('statusHint'), cancelJob: $('cancelJob'),
     fmt: $('fmt'), fmtWrap: $('fmtWrap'),
-    quality: $('quality'), qBest: $('qBest'), qFast: $('qFast'),
+    quality: $('quality'), qMax: $('qMax'), qBest: $('qBest'), qFast: $('qFast'),
+    trim: $('trim'), trimFrom: $('trimFrom'), trimTo: $('trimTo'),
+    cacheBox: $('cacheBox'), cleanBtn: $('cleanBtn'), cleanNote: $('cleanNote'),
     drop: $('dropzone'), file: $('file'),
     status: $('status'), statusText: $('statusText'), statusPct: $('statusPct'), statusBar: $('statusBar'),
     studio: $('studio'), wave: $('wave'), playhead: $('playhead'),
     play: $('play'), time: $('time'), meta: $('meta'), again: $('again'),
+    mixDl: $('mixDl'), mixInfo: $('mixInfo'),
     stems: $('stems'), laneTags: $('laneTags'),
     upd: $('upd'), updVer: $('updVer'), updBtn: $('updBtn'), updNote: $('updNote')
   };
@@ -749,15 +782,17 @@
   el.play.innerHTML = PLAY_SVG;
 
   var saved = loadSettings();
-  var quality = saved.quality === 'fast' ? 'fast' : 'best';
+  var quality = saved.quality === 'fast' ? 'fast' : (saved.quality === 'max' ? 'max' : 'best');
 
   function setQuality(q, keep) {
     quality = q;
+    el.qMax.setAttribute('aria-pressed', q === 'max' ? 'true' : 'false');
     el.qBest.setAttribute('aria-pressed', q === 'best' ? 'true' : 'false');
     el.qFast.setAttribute('aria-pressed', q === 'fast' ? 'true' : 'false');
     if (!keep) saveSettings({ quality: q });
   }
   setQuality(quality, true);
+  el.qMax.addEventListener('click', function () { setQuality('max'); });
   el.qBest.addEventListener('click', function () { setQuality('best'); });
   el.qFast.addEventListener('click', function () { setQuality('fast'); });
 
@@ -771,7 +806,9 @@
     el.engineBadge.classList.toggle('off', !online);
     el.engineText.textContent = online ? 'нейросеть Demucs' : 'быстрый режим';
     el.quality.classList.toggle('hidden', !online);
+    el.trim.classList.toggle('hidden', !online);
     if (online) {
+      el.cacheBox.classList.remove('hidden');
       if (h.max_upload) HS.max_upload = h.max_upload;
       if (h.stems && h.stems.length) HS.stems = h.stems;
       if (h.formats) {
@@ -886,6 +923,25 @@
     });
   });
 
+  /* ---------- cache cleanup ---------- */
+  el.cleanBtn.addEventListener('click', async function () {
+    el.cleanBtn.disabled = true;
+    el.cleanNote.classList.remove('bad');
+    el.cleanNote.textContent = 'Чищу…';
+    try {
+      var r = await fetch('/api/cleanup', { method: 'POST' });
+      var j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'bad');
+      el.cleanNote.textContent = j.freed > 0
+        ? 'Освобождено ' + sizeText(j.freed) + '.'
+        : 'Кэш уже чистый.';
+    } catch (e) {
+      el.cleanNote.classList.add('bad');
+      el.cleanNote.textContent = 'Не получилось очистить.';
+    }
+    el.cleanBtn.disabled = false;
+  });
+
   /* ---------- file input ---------- */
   el.file.addEventListener('change', function () {
     if (el.file.files && el.file.files[0]) run(el.file.files[0]);
@@ -971,15 +1027,49 @@
     }, 40);
   }
 
+  function parseTime(text) {
+    text = String(text || '').trim().replace(',', '.');
+    if (!text) return null;
+    var parts = text.split(':');
+    if (parts.length > 3) return NaN;
+    var sec = 0;
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (!/^\d+(\.\d+)?$/.test(p)) return NaN;
+      sec = sec * 60 + Number(p);
+    }
+    return sec;
+  }
+
   async function fileToWav(file) {
     var ctx = audioCtx();
     var data = await file.arrayBuffer();
     var audio = await ctx.decodeAudioData(data);
+    var from = parseTime(el.trimFrom.value);
+    var to = parseTime(el.trimTo.value);
+    if (isNaN(from) || isNaN(to)) {
+      var bad = new Error('bad time');
+      bad.userText = 'Время пиши так: 0:30 или 1:05. Например, с 0:30 по 1:10.';
+      throw bad;
+    }
+    var dur = audio.duration;
+    var start = from ? Math.max(0, Math.min(dur, from)) : 0;
+    var end = to ? Math.max(0, Math.min(dur, to)) : dur;
+    if (end - start < 1) {
+      var short2 = new Error('bad range');
+      short2.userText = 'Кусок слишком короткий: начало должно быть раньше конца.';
+      throw short2;
+    }
+    var trimmed = start > 0 || end < dur;
+    var a = Math.floor(start * audio.sampleRate), b = Math.floor(end * audio.sampleRate);
     var chans = [];
     var chCount = Math.min(2, audio.numberOfChannels);
-    for (var c = 0; c < chCount; c++) chans.push(audio.getChannelData(c));
+    for (var c = 0; c < chCount; c++) {
+      var ch = audio.getChannelData(c);
+      chans.push(trimmed ? ch.subarray(a, b) : ch);
+    }
     if (chCount === 1) chans.push(chans[0]);
-    return { blob: encodeWav(chans, audio.sampleRate), duration: audio.duration };
+    return { blob: encodeWav(chans, audio.sampleRate), duration: end - start };
   }
 
   var activeJob = null;
@@ -991,7 +1081,7 @@
   function startEtaTimer(jobId, seconds, startedAt) {
     stopEtaTimer();
     activeJob = { id: jobId, timer: 0, cancelled: false };
-    var total = seconds * (quality === 'best' ? 2.6 : 1) + 20;
+    var total = seconds * (quality === 'max' ? 8 : (quality === 'best' ? 2.6 : 1)) + 20;
     function paint() {
       var spent = (Date.now() - startedAt) / 1000;
       var left = Math.max(0, total - spent);
@@ -1008,7 +1098,7 @@
     try {
       upload = await fileToWav(file);
     } catch (e) {
-      setStatus('Файл не читается. Попробуй другой файл или формат MP3, WAV, M4A, OGG, FLAC.', 0, true);
+      setStatus((e && e.userText) || 'Файл не читается. Попробуй другой файл или формат MP3, WAV, M4A, OGG, FLAC.', 0, true);
       return;
     }
     if (upload.blob.size > HS.max_upload) {
@@ -1275,7 +1365,92 @@
       if (!S.gains[name]) return;
       S.gains[name].gain.value = S.muted[name] ? 0 : (typeof S.vol[name] === 'number' ? S.vol[name] : 1);
     });
+    updateMixInfo();
   }
+
+  function updateMixInfo() {
+    if (!S.stems || !S.stems.length) { el.mixInfo.textContent = ''; return; }
+    var kept = [], removed = [];
+    S.stems.forEach(function (n) {
+      var title = (STEM_INFO[n] || { title: n }).title.toLowerCase();
+      if (S.muted[n]) removed.push(title); else kept.push(title);
+    });
+    el.mixInfo.classList.remove('bad');
+    if (!kept.length) {
+      el.mixInfo.textContent = 'Все дорожки выключены. Включи хотя бы одну, чтобы скачать результат.';
+      el.mixDl.disabled = true;
+      return;
+    }
+    el.mixDl.disabled = false;
+    var text = 'В результате: ' + kept.join(', ') + '.';
+    if (removed.length) text += ' Убрано: ' + removed.join(', ') + '.';
+    el.mixInfo.textContent = text;
+  }
+
+  var mixBusy = false;
+
+  async function downloadMix() {
+    if (mixBusy || !S.stems.length || !S.buffers[S.stems[0]]) return;
+    var kept = S.stems.filter(function (n) { return !S.muted[n] && S.buffers[n]; });
+    if (!kept.length) { updateMixInfo(); return; }
+    var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!Off) {
+      el.mixInfo.classList.add('bad');
+      el.mixInfo.textContent = 'Браузер не умеет собирать файл. Открой страницу в Chrome или Edge.';
+      return;
+    }
+    mixBusy = true;
+    el.mixDl.disabled = true;
+    el.mixDl.textContent = 'Готовлю…';
+    try {
+      var sr = S.sampleRate || 44100;
+      var len = Math.max(1, Math.ceil(duration * sr));
+      var off = new Off(2, len, sr);
+      var out = off.createGain();
+      out.gain.value = 0.95;
+      out.connect(off.destination);
+      kept.forEach(function (name) {
+        var gain = off.createGain();
+        gain.gain.value = typeof S.vol[name] === 'number' ? S.vol[name] : 1;
+        var chain = buildChain(off, S.fx[name] || {}, gain);
+        gain.connect(out);
+        var src = off.createBufferSource();
+        src.buffer = S.buffers[name];
+        src.playbackRate.value = chain.speed;
+        src.connect(chain.input);
+        src.start(0, 0);
+      });
+      var rendered = await off.startRendering();
+      var l = rendered.getChannelData(0);
+      var r = rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : l;
+      var wav = encodeWav([l, r], sr);
+      var fmt = el.fmt.value || 'wav16';
+      var exts = { wav16: 'wav', wav24: 'wav', mp4: 'mp4', mp3: 'mp3', flac: 'flac', ogg: 'ogg' };
+      var ext = exts[fmt] || 'wav';
+      var name = S.baseName + ' — результат.' + ext;
+      if (S.jobId) {
+        var res = await fetch('/api/convert?format=' + encodeURIComponent(fmt), {
+          method: 'POST',
+          headers: { 'X-Name': encodeURIComponent(name) },
+          body: wav
+        });
+        if (!res.ok) throw new Error('convert');
+        download(await res.blob(), name);
+      } else {
+        download(wav, S.baseName + ' — результат.wav');
+      }
+      el.mixInfo.classList.remove('bad');
+      updateMixInfo();
+    } catch (e) {
+      el.mixInfo.classList.add('bad');
+      el.mixInfo.textContent = 'Не получилось собрать файл. Попробуй ещё раз или выбери формат WAV.';
+    }
+    el.mixDl.textContent = 'Скачать результат';
+    el.mixDl.disabled = false;
+    mixBusy = false;
+  }
+
+  el.mixDl.addEventListener('click', function () { downloadMix(); });
 
   var impulseBuffer = null;
   function getImpulse(ctx) {

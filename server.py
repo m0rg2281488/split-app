@@ -154,7 +154,7 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 1600 * 1024 * 1024  # 1,6 GB: about 40 minutes of WAV
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.4.2"
+VERSION = "1.4.2.3"
 # set by the small Сплит.exe wrapper when it starts this cached copy:
 # the update must replace the wrapper, not this file
 LAUNCHER = os.environ.get("SPLIT_LAUNCHER", "")
@@ -257,6 +257,7 @@ def run_demucs(job_id):
         job["started"] = time.time()
 
     model = job.get("model") or "htdemucs"
+    quality = job.get("quality") or "fast"
     label = "точная модель" if model == "htdemucs_ft" else "быстрая модель"
 
     # no -d: Demucs itself picks the video card (cuda) when it is there,
@@ -265,8 +266,11 @@ def run_demucs(job_id):
         "-n", model,
         "-j", "1",
         "-o", out_dir,
-        src,
     ]
+    if quality == "max":
+        # two shifted passes, more overlap between chunks and float math
+        demucs_args += ["--shifts", "2", "--overlap", "0.5", "--float32"]
+    demucs_args += [src]
     if FROZEN:
         # inside the exe there is no "-m demucs": the exe runs it with a flag
         cmd = [sys.executable, "--demucs"] + demucs_args
@@ -353,6 +357,62 @@ def run_demucs(job_id):
         job["progress"] = 1
         job["message"] = "Готово"
         job["elapsed"] = round(time.time() - job.get("started", time.time()), 1)
+
+
+def _dir_size(path):
+    total = 0
+    for base, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(base, f))
+            except OSError:
+                pass
+    return total
+
+
+def clean_cache():
+    """Delete old app versions and leftover temp folders. Keep this version and active jobs."""
+    freed = 0
+    removed = 0
+    current = ""
+    if FROZEN:
+        current = os.path.abspath(
+            os.path.join(os.path.dirname(os.path.abspath(sys.executable)), os.pardir))
+    targets = []
+    local = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Split")
+    try:
+        for name in os.listdir(local):
+            full = os.path.abspath(os.path.join(local, name))
+            if os.path.isdir(full) and name.lower().startswith("app-") and full != current:
+                targets.append(full)
+    except OSError:
+        pass
+    temp = tempfile.gettempdir()
+    active = [os.path.abspath(d) for d in WORK_DIRS]
+    prepared = UPDATE.get("prepared_exe") or ""
+    prepared_dir = os.path.abspath(os.path.dirname(prepared)) if prepared else ""
+    try:
+        for name in os.listdir(temp):
+            if not name.lower().startswith("split-"):
+                continue
+            full = os.path.abspath(os.path.join(temp, name))
+            if not os.path.isdir(full) or full in active or full == prepared_dir:
+                continue
+            targets.append(full)
+    except OSError:
+        pass
+    seen = set()
+    for full in targets:
+        if full in seen:
+            continue
+        seen.add(full)
+        size = _dir_size(full)
+        shutil.rmtree(full, ignore_errors=True)
+        if not os.path.exists(full):
+            freed += size
+            removed += 1
+    log_line("cache cleaned: %d folders, %d bytes" % (removed, freed))
+    return freed, removed
 
 
 def version_tuple(text):
@@ -868,6 +928,63 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
 
+        if path == "/api/cleanup":
+            freed, removed = clean_cache()
+            self._json({"ok": True, "freed": freed, "removed": removed})
+            return
+
+        if path == "/api/convert":
+            query = {}
+            if "?" in self.path:
+                for part in self.path.split("?", 1)[1].split("&"):
+                    if "=" in part:
+                        k, v = part.split("=", 1)
+                        query[k] = v
+            fmt = query.get("format", "wav16")
+            if fmt not in AUDIO_FORMATS or (fmt != "wav16" and not FFMPEG):
+                self._json({"error": "bad format"}, 400)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = 0
+            if length <= 0:
+                self._json({"error": "empty"}, 400)
+                return
+            if length > MAX_UPLOAD + 200 * 1024 * 1024:
+                self._json({"error": "too big"}, 413)
+                return
+            ext, ctype, args = AUDIO_FORMATS[fmt]
+            tmpdir = tempfile.mkdtemp(prefix="split-mix-")
+            src = os.path.join(tmpdir, "mix.wav")
+            out = os.path.join(tmpdir, "mix-out." + ext)
+            try:
+                remaining = length
+                with open(src, "wb") as f:
+                    while remaining > 0:
+                        chunk = self.rfile.read(min(65536, remaining))
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        remaining -= len(chunk)
+                if not args:
+                    shutil.copyfile(src, out)
+                else:
+                    cmd = [FFMPEG, "-y", "-loglevel", "error", "-i", src] + args + [out]
+                    res = subprocess.run(cmd, capture_output=True, timeout=1200)
+                    if res.returncode != 0 or not os.path.isfile(out):
+                        msg = res.stderr.decode("utf-8", "ignore").strip()[-200:]
+                        self._json({"error": "ffmpeg: " + (msg or "ошибка")}, 500)
+                        return
+                name = urllib.parse.unquote(self.headers.get("X-Name", "")) or ("result." + ext)
+                name = os.path.basename(name)
+                if not name.lower().endswith("." + ext):
+                    name = os.path.splitext(name)[0] + "." + ext
+                self._send_file(out, ctype, name)
+            finally:
+                shutil.rmtree(tmpdir, ignore_errors=True)
+            return
+
         if path != "/api/separate":
             self._json({"error": "not found"}, 404)
             return
@@ -903,7 +1020,10 @@ class Handler(BaseHTTPRequestHandler):
                 remaining -= len(chunk)
 
         quality = self.headers.get("X-Quality", "fast")
-        model = "htdemucs_ft" if quality == "best" else "htdemucs"
+        if quality in ("best", "max"):
+            model = "htdemucs_ft"
+        else:
+            model = "htdemucs"
 
         with JOBS_LOCK:
             JOBS[job_id] = {
@@ -914,6 +1034,7 @@ class Handler(BaseHTTPRequestHandler):
                 "out": os.path.join(work, "out"),
                 "name": os.path.basename(name),
                 "model": model,
+                "quality": quality,
             }
         JOB_QUEUE.put(job_id)
         self._json({"id": job_id, "queued": JOB_QUEUE.qsize()})
