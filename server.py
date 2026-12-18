@@ -64,8 +64,10 @@ def friendly_error(text):
         return "Не хватило памяти видеокарты. Закрой другие программы и попробуй снова."
     if "no space" in low or "errno 28" in low or "disk full" in low:
         return "На диске мало места. Освободи место и попробуй снова."
-    if "cuda" in low and ("not available" in low or "no kernel image" in low or "driver" in low):
-        return "Видеокарта недоступна. Обнови драйвер NVIDIA и попробуй снова."
+    if ("cuda" in low or "cuda capabilities" in low) and (
+            "not available" in low or "no kernel image" in low or "driver" in low
+            or "capabilities" in low):
+        return "Видеокарта не подходит для этой версии программы. Обнови драйвер NVIDIA и попробуй снова."
     if "permission" in low:
         return "Нет доступа к файлу. Закрой программу, которая его использует."
     if "urlopen" in low or "connection" in low or "timed out" in low or "ssl" in low:
@@ -154,7 +156,7 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 1600 * 1024 * 1024  # 1,6 GB: about 40 minutes of WAV
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.4.2.3"
+VERSION = "1.4.2.4"
 # set by the small Сплит.exe wrapper when it starts this cached copy:
 # the update must replace the wrapper, not this file
 LAUNCHER = os.environ.get("SPLIT_LAUNCHER", "")
@@ -229,6 +231,18 @@ def find_stems(out_dir):
 
 PCT = re.compile(r"(\d{1,3})%")
 
+# words PyTorch prints when the video card is too old for this build
+CUDA_BAD = re.compile(
+    r"no kernel image|cuda capabilities|not compatible with the current pytorch|"
+    r"cuda driver|no nvidia driver|torch not compiled with cuda|cuda is not available",
+    re.I,
+)
+
+
+def cuda_unsupported(text):
+    """True when the video card cannot run this build of PyTorch."""
+    return bool(CUDA_BAD.search(text or ""))
+
 
 def worker():
     while True:
@@ -262,67 +276,94 @@ def run_demucs(job_id):
 
     # no -d: Demucs itself picks the video card (cuda) when it is there,
     # otherwise the processor. The server never loads torch, so it starts fast.
-    demucs_args = [
+    # If the video card is too old for this PyTorch build, run again on the CPU.
+    base_args = [
         "-n", model,
         "-j", "1",
         "-o", out_dir,
     ]
     if quality == "max":
         # two shifted passes, more overlap between chunks and float math
-        demucs_args += ["--shifts", "2", "--overlap", "0.5", "--float32"]
-    demucs_args += [src]
-    if FROZEN:
-        # inside the exe there is no "-m demucs": the exe runs it with a flag
-        cmd = [sys.executable, "--demucs"] + demucs_args
-    else:
-        cmd = [sys.executable, "-m", "demucs"] + demucs_args
-    os.makedirs(out_dir, exist_ok=True)
+        base_args += ["--shifts", "2", "--overlap", "0.5", "--float32"]
+    total_models = 4 if model == "htdemucs_ft" else 1
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        cwd=out_dir,
-        env=env,
-    )
-    with JOBS_LOCK:
-        job["proc"] = proc
-        job["cancel"] = False
-
-    total_models = 4 if model == "htdemucs_ft" else 1
-    bar_index = 0
-    last_pct = -1
+    returncode = 0
     tail = []
-    buf = b""
-    while True:
-        chunk = proc.stdout.read(256)
-        if not chunk:
+
+    for device in ("", "cpu"):
+        if device == "cpu":
+            # old video card: start over on the processor instead of failing
+            with JOBS_LOCK:
+                if job.get("cancel"):
+                    break
+                job["progress"] = 0.02
+                job["message"] = "Видеокарта не подходит — считаю на процессоре, это дольше…"
+            shutil.rmtree(out_dir, ignore_errors=True)
+        demucs_args = list(base_args)
+        if device:
+            demucs_args += ["-d", device]
+        demucs_args += [src]
+        if FROZEN:
+            # inside the exe there is no "-m demucs": the exe runs it with a flag
+            cmd = [sys.executable, "--demucs"] + demucs_args
+        else:
+            cmd = [sys.executable, "-m", "demucs"] + demucs_args
+        os.makedirs(out_dir, exist_ok=True)
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            cwd=out_dir,
+            env=env,
+        )
+        with JOBS_LOCK:
+            job["proc"] = proc
+            job["cancel"] = False
+
+        bar_index = 0
+        last_pct = -1
+        tail = []
+        cuda_bad = False
+        buf = b""
+        while True:
+            chunk = proc.stdout.read(256)
+            if not chunk:
+                break
+            buf += chunk
+            text = buf.decode("utf-8", "ignore")
+            pieces = re.split(r"[\r\n]+", text)
+            buf = pieces.pop().encode("utf-8", "ignore")
+            for line in pieces:
+                line = line.strip()
+                if not line:
+                    continue
+                tail.append(line)
+                tail[:] = tail[-12:]
+                if not cuda_bad and CUDA_BAD.search(line):
+                    cuda_bad = True
+                m = PCT.search(line)
+                if m:
+                    pct = min(99, int(m.group(1)))
+                    # every model in the bag starts its own progress bar at 0%
+                    if last_pct >= 0 and pct + 5 < last_pct:
+                        bar_index = min(bar_index + 1, total_models - 1)
+                    last_pct = pct
+                    overall = (bar_index + pct / 100.0) / total_models
+                    with JOBS_LOCK:
+                        job["progress"] = max(job.get("progress", 0), min(0.96, overall))
+                        job["message"] = "Отделяю дорожки: " + label
+            if job.get("cancel"):
+                break
+        proc.wait()
+        returncode = proc.returncode
+
+        if job.get("cancel") or returncode == 0:
             break
-        buf += chunk
-        text = buf.decode("utf-8", "ignore")
-        pieces = re.split(r"[\r\n]+", text)
-        buf = pieces.pop().encode("utf-8", "ignore")
-        for line in pieces:
-            line = line.strip()
-            if not line:
-                continue
-            tail.append(line)
-            tail[:] = tail[-12:]
-            m = PCT.search(line)
-            if m:
-                pct = min(99, int(m.group(1)))
-                # every model in the bag starts its own progress bar at 0%
-                if last_pct >= 0 and pct + 5 < last_pct:
-                    bar_index = min(bar_index + 1, total_models - 1)
-                last_pct = pct
-                overall = (bar_index + pct / 100.0) / total_models
-                with JOBS_LOCK:
-                    job["progress"] = max(job.get("progress", 0), min(0.96, overall))
-                    job["message"] = "Отделяю дорожки: " + label
-        if job.get("cancel"):
-            break
-    proc.wait()
+        if device == "" and (cuda_bad or cuda_unsupported("\n".join(tail))):
+            log_line("cuda too old for this build, retry on cpu")
+            continue
+        break
 
     if job.get("cancel"):
         with JOBS_LOCK:
@@ -334,9 +375,9 @@ def run_demucs(job_id):
         job["progress"] = 0.97
         job["message"] = "Сохраняю дорожки…"
 
-    if proc.returncode != 0:
+    if returncode != 0:
         lines = [ln for ln in tail if ln and "%|" not in ln]
-        detail = " / ".join(lines[-3:])[-400:] if lines else "ошибка %d" % proc.returncode
+        detail = " / ".join(lines[-3:])[-400:] if lines else "ошибка %d" % returncode
         with JOBS_LOCK:
             job["state"] = "error"
             job["message"] = error_text("Ошибка нейросети: ", detail)
