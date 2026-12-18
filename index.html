@@ -825,7 +825,7 @@
       el.upd.classList.remove('hidden');
       el.updVer.textContent = 'Версия ' + (h.version || '');
       updateGet(false).then(function (u) {
-        if (u && (u.phase === 'downloading' || u.phase === 'ready')) updatePoll();
+        if (u && (u.preparing || u.phase === 'downloading' || u.phase === 'ready')) updatePoll();
       });
     }
   });
@@ -841,7 +841,7 @@
   function renderUpdate(u) {
     U.available = !!u.available;
     U.phase = u.phase || 'idle';
-    if (u.preparing) {
+    if (u.preparing && u.phase !== 'downloading') {
       el.updBtn.disabled = true;
       el.updBtn.textContent = 'Подготавливаю';
       updNote(u.prepare_message || ('Подготавливаю обновление: ' + Math.round((u.prepare_download || 0) * 100) + '%'));
@@ -885,7 +885,7 @@
     U.timer = setInterval(async function () {
       var u = await updateGet(false);
       if (!u) return;
-      if (u.phase === 'downloading' || u.phase === 'ready') return;
+      if (u.preparing || u.phase === 'downloading' || u.phase === 'ready') return;
       clearInterval(U.timer);
     }, 800);
   }

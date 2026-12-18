@@ -156,7 +156,7 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 1600 * 1024 * 1024  # 1,6 GB: about 40 minutes of WAV
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.4.2.4"
+VERSION = "1.4.2.5"
 # set by the small Сплит.exe wrapper when it starts this cached copy:
 # the update must replace the wrapper, not this file
 LAUNCHER = os.environ.get("SPLIT_LAUNCHER", "")
@@ -563,6 +563,7 @@ def start_prepare_update(info):
         UPDATE["prepare_error"] = ""
         UPDATE["prepared"] = False
         PREPARE_EVENT.clear()
+    log_line("prepare start %s mode=%s url=%s" % (latest, info.get("mode"), info.get("url")))
     threading.Thread(target=_prepare_update, args=(info,), daemon=True, name="prepare-update").start()
 
 
@@ -622,34 +623,41 @@ def _prepare_update(info):
 def download_update():
     """Download the new version. A small patch is preferred when it exists."""
     with UPDATE_LOCK:
-        mode = UPDATE.get("mode", "full")
-        url = UPDATE["url"]
-        full_url = UPDATE.get("full_url", "")
-        full_size = int(UPDATE.get("full_size") or 0)
         latest = UPDATE.get("latest", "")
-        prepared_exe = UPDATE.get("prepared_exe", "")
-        prepared_version = UPDATE.get("prepared_version", "")
-        preparing = UPDATE.get("preparing", False)
-    if preparing and not (prepared_exe and prepared_version == latest and os.path.isfile(prepared_exe)):
-        PREPARE_EVENT.wait(timeout=180)
+        UPDATE["phase"] = "downloading"
+        UPDATE["download"] = 0.0
+        UPDATE["message"] = "Скачиваю обновление…"
+    # a background prepare may still be downloading: wait for it and show its progress
+    while True:
         with UPDATE_LOCK:
             prepared_exe = UPDATE.get("prepared_exe", "")
             prepared_version = UPDATE.get("prepared_version", "")
             preparing = UPDATE.get("preparing", False)
-    if prepared_exe and prepared_version == latest and os.path.isfile(prepared_exe):
-        with UPDATE_LOCK:
-            UPDATE["phase"] = "ready"
-            UPDATE["download"] = 1.0
-            UPDATE["message"] = "Обновление скачано. Программа перезапускается."
-            UPDATE["prepared_exe"] = ""
-            UPDATE["prepared"] = False
-            UPDATE["prepare_message"] = "Обновление применено."
-        start_updater(prepared_exe)
-        return
+            if preparing:
+                UPDATE["download"] = min(0.99, float(UPDATE.get("prepare_download") or 0.0))
+        if prepared_exe and prepared_version == latest and os.path.isfile(prepared_exe):
+            with UPDATE_LOCK:
+                UPDATE["phase"] = "ready"
+                UPDATE["download"] = 1.0
+                UPDATE["message"] = "Обновление скачано. Программа перезапускается."
+                UPDATE["prepared_exe"] = ""
+                UPDATE["prepared"] = False
+                UPDATE["prepare_message"] = "Обновление применено."
+            log_line("update ready from prepare")
+            start_updater(prepared_exe)
+            return
+        if not preparing:
+            break
+        time.sleep(0.3)
     with UPDATE_LOCK:
+        mode = UPDATE.get("mode", "full")
+        url = UPDATE["url"]
+        full_url = UPDATE.get("full_url", "")
+        full_size = int(UPDATE.get("full_size") or 0)
         UPDATE["phase"] = "downloading"
         UPDATE["download"] = 0.0
         UPDATE["message"] = "Скачиваю обновление…"
+    log_line("update download start mode=%s url=%s" % (mode, url))
     folder = tempfile.mkdtemp(prefix="split-update-")
     new_exe = os.path.join(folder, "split-new.exe")
     try:
@@ -864,6 +872,11 @@ class Handler(BaseHTTPRequestHandler):
                 "download": round(state["download"], 3),
                 "message": state["message"],
                 "error": state["error"],
+                "preparing": bool(state.get("preparing")),
+                "prepare_download": round(float(state.get("prepare_download") or 0.0), 3),
+                "prepare_message": state.get("prepare_message") or "",
+                "prepare_error": state.get("prepare_error") or "",
+                "prepared": bool(state.get("prepared")),
             })
             return
 
