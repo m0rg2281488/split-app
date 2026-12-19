@@ -63,6 +63,20 @@
     box-shadow: 0 10px 26px -12px var(--violet);
   }
   .logo svg { width: 17px; height: 17px; color: #0a0a0a; }
+  .logo { cursor: pointer; user-select: none; transition: transform .16s, box-shadow .2s; }
+  .logo.tap { animation: logoTap .26s ease; }
+  @keyframes logoTap {
+    0% { transform: rotate(0deg) scale(1); }
+    45% { transform: rotate(-14deg) scale(1.14); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+  .egg-bg {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,.55)), url("easter_egg.jpg") center / contain no-repeat;
+    background-color: #000;
+    opacity: 0; transition: opacity .5s ease;
+  }
+  .egg-bg.on { opacity: 1; }
   .topbar .spacer { flex: 1 1 auto; }
   .chip {
     display: inline-flex; align-items: center; gap: 8px;
@@ -370,11 +384,12 @@
 </head>
 <body>
 <div class="aurora"><span></span><span></span><span></span></div>
+<div id="eggBg" class="egg-bg" aria-hidden="true"></div>
 
 <header class="topbar">
   <div class="topbar-in">
     <div class="brand">
-      <span class="logo">
+      <span class="logo" id="logo" role="button" aria-label="Логотип Сплит">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M4 10v4M8 6v12M12 8v8M16 5v14M20 10v4" />
         </svg>
@@ -1770,6 +1785,31 @@
     var r = S.buffers[name].numberOfChannels > 1 ? S.buffers[name].getChannelData(1) : l;
     download(encodeWav([l, r], S.sampleRate), S.baseName + ' — ' + slug + '.wav');
   }
+})();
+</script>
+<script>
+/* easter egg: 7 taps on the logo turn the photo into the page background (until reload) */
+(function () {
+  'use strict';
+  var logo = document.getElementById('logo');
+  var bg = document.getElementById('eggBg');
+  if (!logo || !bg) return;
+  var clicks = 0, lastAt = 0, on = false;
+
+  logo.addEventListener('click', function () {
+    var now = Date.now();
+    if (now - lastAt > 1500) clicks = 0;
+    lastAt = now;
+    clicks++;
+    logo.classList.remove('tap');
+    void logo.offsetWidth;
+    logo.classList.add('tap');
+    if (clicks >= 7) {
+      clicks = 0;
+      on = !on;
+      bg.classList.toggle('on', on);
+    }
+  });
 })();
 </script>
 </body>

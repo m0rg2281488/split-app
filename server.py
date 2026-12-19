@@ -156,7 +156,7 @@ if "--port" in sys.argv:
 MAX_UPLOAD = 1600 * 1024 * 1024  # 1,6 GB: about 40 minutes of WAV
 
 # --- auto update ---------------------------------------------------------
-VERSION = "1.4.2.5"
+VERSION = "1.4.3.2"
 # set by the small Сплит.exe wrapper when it starts this cached copy:
 # the update must replace the wrapper, not this file
 LAUNCHER = os.environ.get("SPLIT_LAUNCHER", "")

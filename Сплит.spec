@@ -3,7 +3,7 @@ from PyInstaller.utils.hooks import collect_data_files
 from PyInstaller.utils.hooks import collect_submodules
 from PyInstaller.utils.hooks import collect_all
 
-datas = [('index.html', '.')]
+datas = [('index.html', '.'), ('easter_egg.jpg', '.')]
 binaries = []
 hiddenimports = ['julius', 'einops', 'lameenc', 'yaml', 'tqdm', 'demucs.separate', 'demucs.pretrained', 'demucs.hdemucs', 'demucs.apply', 'demucs.transformer', 'torch', 'bsdiff4']
 datas += collect_data_files('demucs')
